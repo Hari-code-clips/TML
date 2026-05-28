@@ -70,7 +70,12 @@ vi.mock("@/lib/useTheme", () => ({
 }));
 
 vi.mock("@/lib/voice", () => ({
-  createSpeechRecognition: vi.fn(() => ({ supported: false, start: vi.fn(), stop: vi.fn() })),
+  createSpeechRecognition: vi.fn(() => ({
+    supported: false,
+    start: vi.fn(),
+    stop: vi.fn(),
+    cancel: vi.fn(),
+  })),
   speak: vi.fn(),
 }));
 

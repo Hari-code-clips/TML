@@ -40,7 +40,7 @@ describe("createSpeechRecognition", () => {
     delete (window as Record<string, unknown>).webkitSpeechRecognition;
 
     const handle = createSpeechRecognition({
-      onResult: vi.fn(),
+      onSubmit: vi.fn(),
       onError: vi.fn(),
     });
 
@@ -78,7 +78,7 @@ describe("createSpeechRecognition", () => {
     (window as Record<string, unknown>).webkitSpeechRecognition = MockConstructor;
 
     const handle = createSpeechRecognition({
-      onResult: vi.fn(),
+      onSubmit: vi.fn(),
       onError: vi.fn(),
     });
 
@@ -99,6 +99,171 @@ describe("createSpeechRecognition", () => {
     }
   });
 
+  it("accumulates final segments and submits only on manual stop", async () => {
+    const { createSpeechRecognition } = await import("@/lib/voice");
+
+    const mockRecognition: Record<string, unknown> = {
+      start: vi.fn(),
+      stop: vi.fn(),
+      lang: "",
+      continuous: false,
+      interimResults: false,
+      onresult: null,
+      onerror: null,
+      onend: null,
+    };
+    const MockConstructor = vi.fn().mockReturnValue(mockRecognition);
+
+    const origSR = (window as Record<string, unknown>).SpeechRecognition;
+    const origWSR = (window as Record<string, unknown>).webkitSpeechRecognition;
+    delete (window as Record<string, unknown>).SpeechRecognition;
+    (window as Record<string, unknown>).webkitSpeechRecognition = MockConstructor;
+
+    const onSubmit = vi.fn();
+    const onTranscriptUpdate = vi.fn();
+    const handle = createSpeechRecognition({
+      onSubmit,
+      onTranscriptUpdate,
+      silenceMs: 0, // disable auto-submit so we test manual flow
+    });
+
+    expect(handle.supported).toBe(true);
+    // continuous and interimResults must be enabled
+    expect(mockRecognition.continuous).toBe(true);
+    expect(mockRecognition.interimResults).toBe(true);
+
+    handle.start();
+
+    // Simulate two final segments + an interim — onSubmit should NOT fire yet
+    const fakeOnResult = mockRecognition.onresult as (e: {
+      resultIndex: number;
+      results: { isFinal: boolean; 0: { transcript: string } }[];
+    }) => void;
+
+    fakeOnResult({
+      resultIndex: 0,
+      results: [{ isFinal: true, 0: { transcript: "I want to know" } }],
+    });
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(onTranscriptUpdate).toHaveBeenCalled();
+
+    fakeOnResult({
+      resultIndex: 0,
+      results: [
+        { isFinal: true, 0: { transcript: "I want to know" } },
+        { isFinal: true, 0: { transcript: "the on-road price in Bangalore" } },
+      ],
+    });
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    // User clicks stop -> onSubmit fires with the accumulated buffer
+    handle.stop();
+    expect(onSubmit).toHaveBeenCalledOnce();
+    expect(onSubmit.mock.calls[0][0]).toContain("on-road price");
+    expect(onSubmit.mock.calls[0][0]).toContain("I want to know");
+
+    if (origSR !== undefined) {
+      (window as Record<string, unknown>).SpeechRecognition = origSR;
+    }
+    if (origWSR !== undefined) {
+      (window as Record<string, unknown>).webkitSpeechRecognition = origWSR;
+    } else {
+      delete (window as Record<string, unknown>).webkitSpeechRecognition;
+    }
+  });
+
+  it("auto-submits after silenceMs of silence following a final segment", async () => {
+    vi.useFakeTimers();
+    try {
+      const { createSpeechRecognition } = await import("@/lib/voice");
+
+      const mockRecognition: Record<string, unknown> = {
+        start: vi.fn(),
+        stop: vi.fn(),
+        lang: "",
+        continuous: false,
+        interimResults: false,
+        onresult: null,
+        onerror: null,
+        onend: null,
+      };
+      const MockConstructor = vi.fn().mockReturnValue(mockRecognition);
+
+      const origWSR = (window as Record<string, unknown>).webkitSpeechRecognition;
+      (window as Record<string, unknown>).webkitSpeechRecognition = MockConstructor;
+
+      const onSubmit = vi.fn();
+      const handle = createSpeechRecognition({
+        onSubmit,
+        silenceMs: 1500,
+      });
+      handle.start();
+
+      (mockRecognition.onresult as (e: {
+        resultIndex: number;
+        results: { isFinal: boolean; 0: { transcript: string } }[];
+      }) => void)({
+        resultIndex: 0,
+        results: [{ isFinal: true, 0: { transcript: "show me the Nexon" } }],
+      });
+
+      expect(onSubmit).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1499);
+      expect(onSubmit).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(2);
+      expect(onSubmit).toHaveBeenCalledOnce();
+      expect(onSubmit.mock.calls[0][0]).toBe("show me the Nexon");
+
+      if (origWSR !== undefined) {
+        (window as Record<string, unknown>).webkitSpeechRecognition = origWSR;
+      } else {
+        delete (window as Record<string, unknown>).webkitSpeechRecognition;
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("cancel() stops without submitting", async () => {
+    const { createSpeechRecognition } = await import("@/lib/voice");
+
+    const mockRecognition: Record<string, unknown> = {
+      start: vi.fn(),
+      stop: vi.fn(),
+      lang: "",
+      continuous: false,
+      interimResults: false,
+      onresult: null,
+      onerror: null,
+      onend: null,
+    };
+    const MockConstructor = vi.fn().mockReturnValue(mockRecognition);
+
+    const origWSR = (window as Record<string, unknown>).webkitSpeechRecognition;
+    (window as Record<string, unknown>).webkitSpeechRecognition = MockConstructor;
+
+    const onSubmit = vi.fn();
+    const handle = createSpeechRecognition({ onSubmit, silenceMs: 0 });
+    handle.start();
+
+    (mockRecognition.onresult as (e: {
+      resultIndex: number;
+      results: { isFinal: boolean; 0: { transcript: string } }[];
+    }) => void)({
+      resultIndex: 0,
+      results: [{ isFinal: true, 0: { transcript: "never mind" } }],
+    });
+
+    handle.cancel();
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    if (origWSR !== undefined) {
+      (window as Record<string, unknown>).webkitSpeechRecognition = origWSR;
+    } else {
+      delete (window as Record<string, unknown>).webkitSpeechRecognition;
+    }
+  });
+
   it("does not throw when called server-side (window undefined)", async () => {
     // Simulate server-side environment by temporarily replacing window
     const origWindow = global.window;
@@ -108,7 +273,7 @@ describe("createSpeechRecognition", () => {
     try {
       // Re-import to pick up the server-side path
       const { createSpeechRecognition } = await import("@/lib/voice");
-      const handle = createSpeechRecognition({ onResult: vi.fn() });
+      const handle = createSpeechRecognition({ onSubmit: vi.fn() });
       expect(handle.supported).toBe(false);
       expect(() => handle.start()).not.toThrow();
     } finally {

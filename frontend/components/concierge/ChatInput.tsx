@@ -18,12 +18,15 @@ interface ChatInputProps {
   onSubmit: (text: string) => void;
   disabled?: boolean;
   placeholder?: string;
+  /** Live transcript while the user is speaking — rendered as a hint band above the input. */
+  liveTranscript?: string;
 }
 
 export default function ChatInput({
   onSubmit,
   disabled = false,
   placeholder = "Ask me anything about Tata vehicles…",
+  liveTranscript,
 }: ChatInputProps) {
   const [value, setValue] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -60,8 +63,29 @@ export default function ChatInput({
   );
 
   const canSubmit = value.trim().length > 0 && !disabled;
+  const showLive = !!liveTranscript && liveTranscript.length > 0;
 
   return (
+    <div className="flex flex-col gap-unit-xs">
+      {/* Live voice transcript hint — rendered above the input while speaking. */}
+      {showLive && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="live-transcript"
+          className={cn(
+            "rounded-md px-unit-md py-unit-sm",
+            "bg-primary-container text-on-primary-container",
+            "border border-primary",
+            "font-body text-body-sm leading-snug",
+          )}
+        >
+          <span className="font-mono text-label-mono uppercase tracking-wider opacity-70 mr-2">
+            Listening…
+          </span>
+          {liveTranscript}
+        </div>
+      )}
     <div
       className={cn(
         "flex items-end gap-unit-sm rounded-full px-unit-md py-unit-sm",
@@ -117,6 +141,7 @@ export default function ChatInput({
       >
         <MaterialIcon name="send" className="text-[18px]" />
       </button>
+    </div>
     </div>
   );
 }

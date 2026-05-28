@@ -53,6 +53,8 @@ const TAB_GREETINGS: Record<TabKey, string> = {
 export default function ConciergeDrawer({ currentTab }: ConciergeDrawerProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [voiceState, setVoiceState] = useState<VoiceState>("idle");
+  /** Live transcript that's still being spoken — rendered as a hint in the chat input. */
+  const [liveTranscript, setLiveTranscript] = useState("");
 
   const {
     sessionId,
@@ -139,29 +141,46 @@ export default function ConciergeDrawer({ currentTab }: ConciergeDrawerProps) {
 
   const toggleVoice = useCallback(() => {
     if (voiceState === "idle") {
-      if (!recognitionRef.current) {
-        recognitionRef.current = createSpeechRecognition({
-          onResult: (text, isFinal) => {
-            if (isFinal) {
-              setVoiceState("processing");
-              recognitionRef.current?.stop();
-              handleSend(text);
-              setVoiceState("idle");
-            }
-          },
-          onError: () => setVoiceState("idle"),
-        });
-      }
+      // Fresh recognizer each time so the closure captures the latest handleSend
+      recognitionRef.current = createSpeechRecognition({
+        onTranscriptUpdate: (text) => {
+          // Live preview — show the user what we're hearing in the input
+          setLiveTranscript(text);
+        },
+        onSubmit: (text) => {
+          // User stopped OR auto-submit fired after 2.5s of silence
+          setVoiceState("processing");
+          setLiveTranscript("");
+          if (text.trim().length > 0) {
+            handleSend(text);
+          }
+          setVoiceState("idle");
+        },
+        onError: () => {
+          setLiveTranscript("");
+          setVoiceState("idle");
+        },
+        silenceMs: 2500,
+      });
       if (!recognitionRef.current.supported) {
         return;
       }
       recognitionRef.current.start();
       setVoiceState("listening");
     } else if (voiceState === "listening") {
+      // User clicked stop — submit whatever's in the buffer
       recognitionRef.current?.stop();
-      setVoiceState("idle");
     }
   }, [voiceState, handleSend]);
+
+  // Stop the recognizer if the drawer closes while listening
+  useEffect(() => {
+    if (!isExpanded && voiceState === "listening") {
+      recognitionRef.current?.cancel();
+      setVoiceState("idle");
+      setLiveTranscript("");
+    }
+  }, [isExpanded, voiceState]);
 
   // ---------------------------------------------------------------------------
   // Collapsed state (56px column)
@@ -296,6 +315,7 @@ export default function ConciergeDrawer({ currentTab }: ConciergeDrawerProps) {
             onSubmit={handleSend}
             disabled={isStreaming || pendingGated !== null}
             placeholder="Ask the concierge..."
+            liveTranscript={voiceState === "listening" ? liveTranscript : undefined}
           />
         </div>
         <VoiceButton state={voiceState} onToggle={toggleVoice} inline />

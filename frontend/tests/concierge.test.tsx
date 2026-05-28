@@ -34,6 +34,7 @@ vi.mock("@/lib/voice", () => ({
   createSpeechRecognition: vi.fn().mockReturnValue({
     start: vi.fn(),
     stop: vi.fn(),
+    cancel: vi.fn(),
     supported: false,
   }),
   speak: vi.fn(),
