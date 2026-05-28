@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from app.audit import logger as audit
@@ -16,8 +16,8 @@ router = APIRouter(prefix="/sessions", tags=["sessions"])
 
 
 class CreateSessionRequest(BaseModel):
-    customer_id: str | None = None
-    user_agent: str | None = None
+    customer_id: str | None = Field(None, max_length=100)
+    user_agent: str | None = Field(None, max_length=500)
     locale: str = "en-IN"
 
 

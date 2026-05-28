@@ -34,6 +34,12 @@ class Settings(BaseSettings):
     auth_provider: str = "placeholder"
     frontend_url: str = "http://localhost:3000"
     backend_url: str = "http://localhost:8000"
+    environment: str = "development"
+
+    # Phase F — Auth
+    auth_jwt_secret: str = "dev-secret-do-not-use-in-production-change-me-now"
+    admin_phone_numbers: str = "+91 90000 00000,+91 90000 00001"
+    cors_origins: str = "http://localhost:3000"
 
 
 settings = Settings()

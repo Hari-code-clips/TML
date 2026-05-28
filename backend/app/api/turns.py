@@ -9,7 +9,7 @@ import uuid
 from typing import AsyncGenerator
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sse_starlette.sse import EventSourceResponse
 
@@ -25,15 +25,29 @@ log = structlog.get_logger(__name__)
 router = APIRouter(prefix="/sessions", tags=["turns"])
 
 
+import re as _re
+
+def _strip_dangerous(value: str) -> str:
+    """Remove HTML tags and control characters."""
+    clean = _re.sub(r"<[^>]+>", "", value)
+    clean = _re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", clean)
+    return clean.strip()
+
+
 class TurnContext(BaseModel):
     """Optional context metadata sent from the frontend (spec §E.3)."""
     tab: str | None = None  # "explore" | "quote" | "test-drive" | "my-vehicle" | "service"
 
 
 class TurnRequest(BaseModel):
-    text: str
+    text: str = Field(..., max_length=4000)
     gated_confirmation_token: str | None = None
     context: TurnContext | None = None
+
+    @field_validator("text")
+    @classmethod
+    def sanitize_text(cls, v: str) -> str:
+        return _strip_dangerous(v)
 
 
 def _sse_event(event_type: str, data: dict) -> dict:

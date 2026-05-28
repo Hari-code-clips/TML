@@ -1,7 +1,12 @@
+"use client";
+
 import type { ReactNode } from "react";
+import { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { cn } from "@/lib/cn";
+import { useAuth } from "@/lib/auth";
+import PersonaSwitcher from "@/components/admin/PersonaSwitcher";
 
 // Official Tata Motors wordmark from Scene7 CDN — white via CSS filter
 const WORDMARK_SRC =
@@ -28,10 +33,98 @@ interface TopBarProps {
 }
 
 const ADMIN_LINKS = [
-  { key: "dashboard" as const, label: "DASHBOARD", href: "/admin?admin=true" },
-  { key: "analytics" as const, label: "ANALYTICS", href: "/admin?admin=true&tab=loop" },
-  { key: "fleet" as const, label: "FLEET", href: "/admin?admin=true&tab=proactive" },
+  { key: "dashboard" as const, label: "DASHBOARD", href: "/admin" },
+  { key: "analytics" as const, label: "ANALYTICS", href: "/admin?tab=loop" },
+  { key: "fleet" as const, label: "FLEET", href: "/admin?tab=proactive" },
 ];
+
+function AvatarDropdown() {
+  const { customer, isAuthenticated, logout } = useAuth();
+  const [open, setOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    }
+    if (open) {
+      document.addEventListener("mousedown", handleClickOutside);
+      return () => document.removeEventListener("mousedown", handleClickOutside);
+    }
+  }, [open]);
+
+  if (!isAuthenticated) {
+    return (
+      <Link
+        href="/login"
+        className="w-9 h-9 flex items-center justify-center rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors"
+        aria-label="Sign in"
+        data-testid="topbar-signin-link"
+      >
+        <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+          account_circle
+        </span>
+      </Link>
+    );
+  }
+
+  const initials = customer?.name
+    ? customer.name
+        .split(" ")
+        .map((w) => w[0])
+        .join("")
+        .slice(0, 2)
+        .toUpperCase()
+    : "?";
+
+  return (
+    <div className="relative" ref={dropdownRef}>
+      <button
+        onClick={() => setOpen((v) => !v)}
+        aria-label="Account menu"
+        aria-expanded={open}
+        aria-haspopup="menu"
+        data-testid="topbar-avatar-btn"
+        className="w-9 h-9 flex items-center justify-center rounded-full bg-primary/20 text-primary font-mono font-bold text-sm hover:bg-primary/30 transition-colors"
+      >
+        {initials}
+      </button>
+
+      {open && (
+        <div
+          className="absolute right-0 top-full mt-1 w-52 bg-surface-container border border-outline-variant rounded-xl shadow-xl z-50 overflow-hidden"
+          role="menu"
+          aria-label="Account menu"
+        >
+          <div className="px-4 py-3 border-b border-outline-variant">
+            <p className="text-on-surface text-sm font-medium truncate" data-testid="topbar-customer-name">
+              {customer?.name ?? "Customer"}
+            </p>
+            {customer?.role === "admin" && (
+              <span className="font-mono text-[9px] text-primary uppercase tracking-widest">
+                Admin
+              </span>
+            )}
+          </div>
+          <button
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              void logout();
+            }}
+            data-testid="topbar-logout-btn"
+            className="w-full text-left px-4 py-3 text-on-surface-variant text-sm hover:bg-surface-container-high hover:text-on-surface transition-colors flex items-center gap-2"
+          >
+            <span className="material-symbols-outlined text-[16px]">logout</span>
+            Logout
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function TopBar({
   rightSlot,
@@ -95,9 +188,10 @@ export default function TopBar({
           </nav>
         )}
 
-        {/* Right: icons */}
+        {/* Right: PersonaSwitcher + bell + avatar */}
         <div className="flex items-center gap-unit-sm">
           {rightSlot}
+          <PersonaSwitcher />
           {/* Bell icon */}
           <button
             aria-label="Notifications"
@@ -107,15 +201,8 @@ export default function TopBar({
               notifications
             </span>
           </button>
-          {/* Avatar */}
-          <button
-            aria-label="Account"
-            className="w-9 h-9 flex items-center justify-center rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors"
-          >
-            <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-              account_circle
-            </span>
-          </button>
+          {/* Auth-aware avatar */}
+          <AvatarDropdown />
         </div>
       </div>
     </header>

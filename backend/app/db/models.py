@@ -1,11 +1,11 @@
-"""SQLAlchemy 2.0 ORM models matching ARCHITECTURE.md §7 + Phase C additions."""
+"""SQLAlchemy 2.0 ORM models matching ARCHITECTURE.md §7 + Phase C + Phase F additions."""
 
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import BigInteger, ForeignKey, Identity, Index, Integer, Numeric, TIMESTAMP, Text, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, ForeignKey, Identity, Index, Integer, Numeric, TIMESTAMP, Text, UniqueConstraint
 from sqlalchemy import text as sa_text
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import INET, JSONB
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
@@ -27,6 +27,8 @@ class Customer(Base):
     city: Mapped[str | None] = mapped_column(Text, nullable=True)
     entity: Mapped[str] = mapped_column(Text, nullable=False, server_default="PROSPECT")
     language: Mapped[str] = mapped_column(Text, server_default="en-IN")
+    # Phase F: role column ('customer' | 'admin')
+    role: Mapped[str] = mapped_column(Text, nullable=False, server_default="customer")
     created_at: Mapped[datetime] = mapped_column(
         server_default=func.now(), nullable=False
     )
@@ -161,6 +163,9 @@ class AuditEvent(Base):
     created_at: Mapped[datetime] = mapped_column(
         server_default=func.now(), nullable=False
     )
+    # Phase F — hash chain for tamper detection
+    prev_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
+    event_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     __table_args__ = (
         Index("audit_events_session_idx", "session_id"),
@@ -459,3 +464,77 @@ class Recall(Base):
         Index("recalls_model_idx", "model_id"),
         Index("recalls_severity_idx", "severity"),
     )
+
+
+# ---------------------------------------------------------------------------
+# Phase F — Auth tables
+# ---------------------------------------------------------------------------
+
+
+class OtpCode(Base):
+    """Short-lived OTP codes. Phone and code stored as SHA-256 hashes."""
+
+    __tablename__ = "otp_codes"
+
+    id: Mapped[str] = mapped_column(
+        PG_UUID(as_uuid=False),
+        primary_key=True,
+        server_default=sa_text("gen_random_uuid()"),
+    )
+    phone_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    code_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), nullable=False)
+    consumed_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True), nullable=True)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    __table_args__ = (
+        Index("otp_codes_phone_idx", "phone_hash", "expires_at"),
+    )
+
+
+class RefreshToken(Base):
+    """Refresh token registry — enables revocation and rotation."""
+
+    __tablename__ = "refresh_tokens"
+
+    jti: Mapped[str] = mapped_column(
+        PG_UUID(as_uuid=False), primary_key=True
+    )
+    customer_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("customers.id"), nullable=False
+    )
+    expires_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    __table_args__ = (
+        Index("refresh_tokens_customer_idx", "customer_id"),
+    )
+
+
+class ConsentRecord(Base):
+    """DPDP consent records — one row per consent action."""
+
+    __tablename__ = "consent_records"
+
+    id: Mapped[str] = mapped_column(
+        PG_UUID(as_uuid=False),
+        primary_key=True,
+        server_default=sa_text("gen_random_uuid()"),
+    )
+    customer_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("customers.id"), nullable=False
+    )
+    data_processing: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    marketing: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    third_party: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    recorded_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.now(), nullable=False
+    )
+    ip_address: Mapped[str | None] = mapped_column(Text, nullable=True)
+    user_agent: Mapped[str | None] = mapped_column(Text, nullable=True)

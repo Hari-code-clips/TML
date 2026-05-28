@@ -30,6 +30,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select, func, and_, update, desc, text
 
+from app.auth.dependencies import require_admin as jwt_require_admin
 from app.db.models import AuditEvent, Anomaly, Outcome, ProactiveTrigger, GatedToken, Session
 from app.db.session import AsyncSessionLocal
 
@@ -39,21 +40,11 @@ router = APIRouter(tags=["admin"])
 
 
 # ---------------------------------------------------------------------------
-# Placeholder admin check
+# Admin check — JWT-based (Phase F)
 # ---------------------------------------------------------------------------
 
-
-def _require_admin(
-    admin: str | None = Query(None, description="Pass admin=true to authorize"),
-    request: Request = None,
-) -> None:
-    """Placeholder admin gate. Checks ?admin=true query param."""
-    if admin == "true":
-        return
-    # Also check localStorage-style header (set by frontend middleware)
-    if request and request.headers.get("x-admin") == "true":
-        return
-    raise HTTPException(status_code=403, detail="Admin access required. Pass ?admin=true")
+# Alias for use in Depends()
+_require_admin = jwt_require_admin
 
 
 # ---------------------------------------------------------------------------
@@ -178,11 +169,15 @@ async def _audit_sse_generator(request: Request) -> AsyncGenerator[str, None]:
 @router.get("/admin/live")
 async def live_audit_stream(
     request: Request,
-    admin: str | None = Query(None),
+    dep=Depends(jwt_require_admin),
 ) -> StreamingResponse:
-    """SSE stream of new audit events as they arrive."""
-    if admin != "true" and request.headers.get("x-admin") != "true":
-        raise HTTPException(status_code=403, detail="Admin access required.")
+    """SSE stream of new audit events as they arrive. Requires admin JWT."""
+    # SSE origin check — verify the request origin is in the allowlist
+    from app.config import settings as _cfg
+    allowed_origins = {o.strip() for o in _cfg.cors_origins.split(",") if o.strip()}
+    req_origin = request.headers.get("origin")
+    if req_origin and req_origin not in allowed_origins:
+        raise HTTPException(status_code=403, detail="Origin not allowed")
     return StreamingResponse(
         _audit_sse_generator(request),
         media_type="text/event-stream",
@@ -549,4 +544,98 @@ async def get_customer_lifecycle(
         "last_active_at": (
             profile.last_active_at.isoformat() if profile.last_active_at else None
         ),
+    }
+
+
+# ---------------------------------------------------------------------------
+# GET /api/admin/audit/verify — walk the hash chain and detect tampering
+# ---------------------------------------------------------------------------
+
+
+@router.get("/admin/audit/verify")
+async def verify_audit_chain(dep=Depends(_require_admin)) -> dict:
+    """Re-walk the entire audit hash chain and report if any row was tampered.
+
+    Returns:
+        {"verified": True} when the chain is intact.
+        {"verified": False, "broken_at_id": <id>} when a broken link is found.
+    """
+    import hashlib
+    import json as _json
+
+    from app.audit.logger import _GENESIS_HASH, _compute_event_hash
+
+    async with AsyncSessionLocal() as db:
+        result = await db.execute(
+            select(AuditEvent).order_by(AuditEvent.id.asc())
+        )
+        rows = result.scalars().all()
+
+    # Build an index of all known event_hashes for prev_hash anchor verification.
+    known_hashes: set[str] = {_GENESIS_HASH}
+    for row in rows:
+        if row.event_hash:
+            known_hashes.add(row.event_hash)
+
+    # Verify each Phase-F row:
+    #   a) event_hash matches the recomputed hash (tamper detection)
+    #   b) prev_hash is either the genesis hash or a known event_hash (chain anchor)
+    for row in rows:
+        if row.event_hash is None:
+            # Pre-Phase-F or un-hashed row — skip
+            continue
+
+        created_at_iso = (
+            row.created_at.astimezone(__import__("datetime").timezone.utc).isoformat()
+            if row.created_at
+            else ""
+        )
+        expected_event_hash = _compute_event_hash(
+            prev_hash=row.prev_hash or _GENESIS_HASH,
+            event_type=row.event_type,
+            agent=row.agent,
+            tool=row.tool,
+            created_at_iso=created_at_iso,
+            payload=row.payload,
+        )
+
+        # Tamper check: event_hash must match the recomputed value
+        if row.event_hash != expected_event_hash:
+            return {"verified": False, "broken_at_id": row.id}
+
+        # Anchor check: prev_hash must be the genesis or a real event_hash we know
+        if row.prev_hash and row.prev_hash not in known_hashes:
+            return {"verified": False, "broken_at_id": row.id}
+
+    return {"verified": True}
+
+
+# ---------------------------------------------------------------------------
+# Admin demo: POST /api/admin/demo/persona — issue JWT for a demo customer
+# ---------------------------------------------------------------------------
+
+
+@router.post("/admin/demo/persona")
+async def demo_persona_token(
+    customer_id: str = Query(..., description="Customer ID to impersonate"),
+    dep=Depends(_require_admin),
+) -> dict:
+    """Issue a short-lived access JWT for a demo persona. Admin only."""
+    from app.auth.jwt_tokens import encode_access_token
+    from sqlalchemy import select
+    from app.db.models import Customer as CModel
+
+    async with AsyncSessionLocal() as db:
+        result = await db.execute(select(CModel).where(CModel.id == customer_id))
+        customer = result.scalar_one_or_none()
+
+    if customer is None:
+        raise HTTPException(status_code=404, detail="Customer not found")
+
+    token = encode_access_token(customer.id, customer.role)
+    return {
+        "customer_id": customer.id,
+        "customer_name": customer.name,
+        "role": customer.role,
+        "access_token": token,
     }
