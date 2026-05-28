@@ -15,6 +15,7 @@ import TypingIndicator from "./TypingIndicator";
 import NextActionChips from "./NextActionChips";
 import GatedActionPrompt from "./GatedActionPrompt";
 import VoiceButton from "./VoiceButton";
+import DispatchTheater from "./DispatchTheater";
 import { cn } from "@/lib/cn";
 import { createSession } from "@/lib/api";
 import { useConversationStore } from "@/lib/store";
@@ -72,6 +73,7 @@ export default function ConciergeDrawer({
     isStreaming,
     activeSubAgents,
     suggestedNextActions,
+    dispatchTheater,
   } = useConversationStore();
 
   const { send } = useTurnStreamWithContext(sessionId, currentTab);
@@ -337,6 +339,14 @@ export default function ConciergeDrawer({
 
           <div ref={transcriptEndRef} aria-hidden="true" />
         </div>
+
+        {/* Dispatch theater — only when >= 2 sub-agents active */}
+        {dispatchTheater?.active &&
+          Object.keys(dispatchTheater.agents).length >= 2 && (
+            <div className="flex-shrink-0 px-unit-md pb-unit-sm">
+              <DispatchTheater agents={dispatchTheater.agents} />
+            </div>
+          )}
 
         {/* Gated action prompt */}
         {pendingGated && sessionId && (

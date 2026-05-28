@@ -29,6 +29,10 @@ export function useTurnStreamWithContext(
     setSuggestedNextActions,
     clearSuggestedNextActions,
     isStreaming,
+    theaterAgentStarted,
+    theaterAgentPartial,
+    theaterAgentComplete,
+    theaterClear,
   } = useConversationStore();
 
   const send = useCallback(
@@ -37,8 +41,9 @@ export function useTurnStreamWithContext(
 
       appendUserTurn(text);
       appendConciergeBubble();
-      // Clear chips at the start of each turn so they don't feel stale
+      // Clear chips and theater at the start of each turn
       clearSuggestedNextActions();
+      theaterClear();
 
       try {
         const stream = streamTurnWithContext(sessionId, text, currentTab, {
@@ -55,8 +60,15 @@ export function useTurnStreamWithContext(
               break;
 
             case "subagent.started":
+              theaterAgentStarted(event.data.name);
+              break;
+
             case "subagent.partial":
+              theaterAgentPartial(event.data.name);
+              break;
+
             case "subagent.complete":
+              theaterAgentComplete(event.data.name);
               break;
 
             case "token.delta":
@@ -76,6 +88,7 @@ export function useTurnStreamWithContext(
             case "turn.complete":
               finalizeConciergeBubble();
               setActiveSubAgents([]);
+              theaterClear();
               if (event.data.final_message) {
                 speak(event.data.final_message);
               }
@@ -90,6 +103,7 @@ export function useTurnStreamWithContext(
             case "error":
               finalizeConciergeBubble();
               setActiveSubAgents([]);
+              theaterClear();
               break;
           }
         }
@@ -111,6 +125,10 @@ export function useTurnStreamWithContext(
       setPendingGated,
       setActiveSubAgents,
       setIsStreaming,
+      theaterAgentStarted,
+      theaterAgentPartial,
+      theaterAgentComplete,
+      theaterClear,
     ],
   );
 

@@ -3,6 +3,7 @@
 /**
  * /admin — Supervisor Dashboard.
  * Dark command-center style: KPI tiles, Live Activity Feed, Anomalies, Audit Logs.
+ * Phase G.3: adds THE LOOP tab — live animated closed-loop SVG.
  * Matches screenshots 11.18.38 + 11.20.12.
  */
 
@@ -14,6 +15,7 @@ import React, {
   useMemo,
 } from "react";
 import TopBar from "@/components/design-system/TopBar";
+import TheLoopVisualization from "@/components/admin/TheLoopVisualization";
 import { cn } from "@/lib/cn";
 
 // ---------------------------------------------------------------------------
@@ -369,9 +371,67 @@ function AuditTable({
 // Main Admin Page
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// Admin tab types
+// ---------------------------------------------------------------------------
+
+type AdminTab = "overview" | "anomalies" | "audit" | "loop";
+
+const ADMIN_TABS: { key: AdminTab; label: string }[] = [
+  { key: "overview",  label: "OVERVIEW" },
+  { key: "anomalies", label: "ANOMALIES" },
+  { key: "audit",     label: "AUDIT" },
+  { key: "loop",      label: "THE LOOP" },
+];
+
+// ---------------------------------------------------------------------------
+// Tab bar component
+// ---------------------------------------------------------------------------
+
+function AdminTabBar({
+  active,
+  onSelect,
+}: {
+  active: AdminTab;
+  onSelect: (t: AdminTab) => void;
+}) {
+  return (
+    <div
+      className="flex items-center gap-unit-xs border-b border-outline-variant mb-unit-lg"
+      role="tablist"
+      aria-label="Admin tabs"
+      data-testid="admin-tab-bar"
+    >
+      {ADMIN_TABS.map((tab) => (
+        <button
+          key={tab.key}
+          role="tab"
+          aria-selected={tab.key === active}
+          onClick={() => onSelect(tab.key)}
+          data-testid={`admin-tab-${tab.key}`}
+          className={cn(
+            "px-unit-md py-unit-sm font-mono text-label-mono tracking-widest uppercase transition-colors",
+            "border-b-2 -mb-px",
+            tab.key === active
+              ? "text-primary border-primary"
+              : "text-on-surface-variant border-transparent hover:text-on-surface hover:border-outline-variant",
+          )}
+        >
+          {tab.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Main Admin Page
+// ---------------------------------------------------------------------------
+
 export default function AdminPage() {
   const isAdmin = useAdminAuth();
 
+  const [activeTab, setActiveTab] = useState<AdminTab>("overview");
   const [kpi, setKpi] = useState<KPIData | null>(null);
   const [anomalies, setAnomalies] = useState<AnomalyRow[]>([]);
   const [audit, setAudit] = useState<AuditRow[]>([]);
@@ -453,6 +513,16 @@ export default function AdminPage() {
     URL.revokeObjectURL(url);
   };
 
+  // Read ?tab= from URL on mount — must be before any conditional returns
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get("tab") as AdminTab | null;
+    if (tab && ADMIN_TABS.some((t) => t.key === tab)) {
+      setActiveTab(tab);
+    }
+  }, []);
+
   // Auth gate
   if (!isAdmin) {
     return (
@@ -472,10 +542,10 @@ export default function AdminPage() {
     <div className="min-h-screen bg-background flex flex-col">
       <TopBar adminNav adminActiveLink="dashboard" />
 
-      <main className="flex-1 max-w-screen-xl mx-auto w-full px-unit-lg py-unit-lg space-y-unit-lg">
+      <main className="flex-1 max-w-screen-xl mx-auto w-full px-unit-lg py-unit-lg">
 
         {/* Page title row */}
-        <div className="flex items-start justify-between gap-unit-md flex-wrap">
+        <div className="flex items-start justify-between gap-unit-md flex-wrap mb-unit-lg">
           <div>
             <h1 className="font-display font-extrabold text-primary" style={{ fontSize: "clamp(22px, 3vw, 32px)" }}>
               SUPERVISOR DASHBOARD
@@ -499,10 +569,13 @@ export default function AdminPage() {
           </div>
         </div>
 
+        {/* Admin tab bar */}
+        <AdminTabBar active={activeTab} onSelect={setActiveTab} />
+
         {/* Action message toast */}
         {actionMsg && (
           <div
-            className="font-mono text-body-sm bg-primary/10 border border-primary/30 text-primary rounded-lg px-unit-md py-unit-sm cursor-pointer"
+            className="font-mono text-body-sm bg-primary/10 border border-primary/30 text-primary rounded-lg px-unit-md py-unit-sm cursor-pointer mb-unit-lg"
             onClick={() => setActionMsg(null)}
             role="alert"
           >
@@ -510,97 +583,145 @@ export default function AdminPage() {
           </div>
         )}
 
-        {/* 4 KPI tiles */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-unit-md">
-          <KPITile
-            label="ACTIVE SESSIONS"
-            value={kpi?.active_conversations ?? "1,284"}
-            delta="+12.4%"
-            deltaGood
-          />
-          <KPITile
-            label="LATENCY (AVG)"
-            value={kpi ? `${Math.round(kpi.routing_accuracy * 30)}` : "24"}
-            unit="ms"
-            delta="-2ms"
-            deltaGood
-          />
-          <KPITile
-            label="ERROR RATE"
-            value="0.02"
-            unit="%"
-            deltaLabel="STABLE"
-          />
-          <KPITile
-            label="UPTIME (24H)"
-            value="99.99"
-            unit="%"
-            deltaLabel="TARGET MET"
-          />
-        </div>
+        {/* ── THE LOOP tab ──────────────────────────────────────────────── */}
+        {activeTab === "loop" && (
+          <TheLoopVisualization />
+        )}
 
-        {/* Two-column: Live Activity + Anomalies */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-unit-md">
-          {/* Live Activity Feed */}
-          <div className="lg:col-span-2 bg-surface-container-low border border-outline-variant rounded-xl overflow-hidden">
-            <div className="flex items-center justify-between px-unit-md py-unit-sm border-b border-outline-variant">
-              <h2 className="font-mono text-label-mono text-on-surface uppercase tracking-widest">LIVE ACTIVITY FEED</h2>
-              <span className="font-mono text-label-mono text-on-surface-variant">
-                AUTO-REFRESH: {autoRefreshSecs}S
-              </span>
+        {/* ── OVERVIEW tab ─────────────────────────────────────────────── */}
+        {activeTab === "overview" && (
+          <div className="space-y-unit-lg">
+            {/* 4 KPI tiles */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-unit-md">
+              <KPITile
+                label="ACTIVE SESSIONS"
+                value={kpi?.active_conversations ?? "1,284"}
+                delta="+12.4%"
+                deltaGood
+              />
+              <KPITile
+                label="LATENCY (AVG)"
+                value={kpi ? `${Math.round(kpi.routing_accuracy * 30)}` : "24"}
+                unit="ms"
+                delta="-2ms"
+                deltaGood
+              />
+              <KPITile
+                label="ERROR RATE"
+                value="0.02"
+                unit="%"
+                deltaLabel="STABLE"
+              />
+              <KPITile
+                label="UPTIME (24H)"
+                value="99.99"
+                unit="%"
+                deltaLabel="TARGET MET"
+              />
             </div>
-            <div className="px-unit-md pb-unit-sm">
-              <LiveFeed liveEvents={liveEvents} />
+
+            {/* Two-column: Live Activity + Anomalies */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-unit-md">
+              {/* Live Activity Feed */}
+              <div className="lg:col-span-2 bg-surface-container-low border border-outline-variant rounded-xl overflow-hidden">
+                <div className="flex items-center justify-between px-unit-md py-unit-sm border-b border-outline-variant">
+                  <h2 className="font-mono text-label-mono text-on-surface uppercase tracking-widest">LIVE ACTIVITY FEED</h2>
+                  <span className="font-mono text-label-mono text-on-surface-variant">
+                    AUTO-REFRESH: {autoRefreshSecs}S
+                  </span>
+                </div>
+                <div className="px-unit-md pb-unit-sm">
+                  <LiveFeed liveEvents={liveEvents} />
+                </div>
+              </div>
+
+              {/* Anomalies */}
+              <div className="bg-surface-container-low border border-outline-variant rounded-xl overflow-hidden">
+                <div className="px-unit-md py-unit-sm border-b border-outline-variant">
+                  <h2 className="font-mono text-label-mono text-on-surface uppercase tracking-widest">ANOMALIES</h2>
+                </div>
+                <div className="p-unit-md flex flex-col gap-unit-md">
+                  {anomalies.length > 0 ? (
+                    anomalies.slice(0, 3).map((a) => (
+                      <AnomalyCard
+                        key={a.id}
+                        title={a.metric}
+                        description={a.description}
+                        severity={a.severity === "HIGH" ? "critical" : "warning"}
+                        actionLabel={a.severity === "HIGH" ? "INVESTIGATE" : "LOCK SYSTEM"}
+                        actionVariant={a.severity === "HIGH" ? "orange" : "red"}
+                        onAction={() => handleDismissAnomaly(a.id)}
+                      />
+                    ))
+                  ) : (
+                    <>
+                      <AnomalyCard
+                        title="CRITICAL VOLTAGE SPIKE"
+                        description="Inverter cluster 4 showing irregular harmonics. Thermal throttling initiated."
+                        severity="critical"
+                        actionLabel="INVESTIGATE"
+                        actionVariant="orange"
+                      />
+                      <AnomalyCard
+                        title="UNAUTHORIZED ACCESS"
+                        description="Multiple failed auth attempts detected from unknown IP: 192.168.4.12."
+                        severity="warning"
+                        actionLabel="LOCK SYSTEM"
+                        actionVariant="red"
+                      />
+                    </>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
+        )}
 
-          {/* Anomalies */}
-          <div className="bg-surface-container-low border border-outline-variant rounded-xl overflow-hidden">
-            <div className="px-unit-md py-unit-sm border-b border-outline-variant">
-              <h2 className="font-mono text-label-mono text-on-surface uppercase tracking-widest">ANOMALIES</h2>
-            </div>
-            <div className="p-unit-md flex flex-col gap-unit-md">
-              {anomalies.length > 0 ? (
-                anomalies.slice(0, 3).map((a) => (
-                  <AnomalyCard
-                    key={a.id}
-                    title={a.metric}
-                    description={a.description}
-                    severity={a.severity === "HIGH" ? "critical" : "warning"}
-                    actionLabel={a.severity === "HIGH" ? "INVESTIGATE" : "LOCK SYSTEM"}
-                    actionVariant={a.severity === "HIGH" ? "orange" : "red"}
-                    onAction={() => handleDismissAnomaly(a.id)}
-                  />
-                ))
-              ) : (
-                <>
-                  <AnomalyCard
-                    title="CRITICAL VOLTAGE SPIKE"
-                    description="Inverter cluster 4 showing irregular harmonics. Thermal throttling initiated."
-                    severity="critical"
-                    actionLabel="INVESTIGATE"
-                    actionVariant="orange"
-                  />
-                  <AnomalyCard
-                    title="UNAUTHORIZED ACCESS"
-                    description="Multiple failed auth attempts detected from unknown IP: 192.168.4.12."
-                    severity="warning"
-                    actionLabel="LOCK SYSTEM"
-                    actionVariant="red"
-                  />
-                </>
-              )}
-            </div>
+        {/* ── ANOMALIES tab ─────────────────────────────────────────────── */}
+        {activeTab === "anomalies" && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-unit-md">
+            {anomalies.length > 0 ? (
+              anomalies.map((a) => (
+                <AnomalyCard
+                  key={a.id}
+                  title={a.metric}
+                  description={a.description}
+                  severity={a.severity === "HIGH" ? "critical" : "warning"}
+                  actionLabel={a.severity === "HIGH" ? "INVESTIGATE" : "LOCK SYSTEM"}
+                  actionVariant={a.severity === "HIGH" ? "orange" : "red"}
+                  onAction={() => handleDismissAnomaly(a.id)}
+                />
+              ))
+            ) : (
+              <>
+                <AnomalyCard
+                  title="CRITICAL VOLTAGE SPIKE"
+                  description="Inverter cluster 4 showing irregular harmonics. Thermal throttling initiated."
+                  severity="critical"
+                  actionLabel="INVESTIGATE"
+                  actionVariant="orange"
+                />
+                <AnomalyCard
+                  title="UNAUTHORIZED ACCESS"
+                  description="Multiple failed auth attempts detected from unknown IP: 192.168.4.12."
+                  severity="warning"
+                  actionLabel="LOCK SYSTEM"
+                  actionVariant="red"
+                />
+              </>
+            )}
           </div>
-        </div>
+        )}
 
-        {/* Audit log table */}
-        <AuditTable
-          rows={audit}
-          search={auditSearch}
-          onSearch={setAuditSearch}
-          onExport={exportAudit}
-        />
+        {/* ── AUDIT tab ─────────────────────────────────────────────────── */}
+        {activeTab === "audit" && (
+          <AuditTable
+            rows={audit}
+            search={auditSearch}
+            onSearch={setAuditSearch}
+            onExport={exportAudit}
+          />
+        )}
       </main>
     </div>
   );

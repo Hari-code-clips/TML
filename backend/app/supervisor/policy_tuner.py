@@ -24,6 +24,7 @@ from sqlalchemy import select, func, and_, text
 
 from app.db.models import Outcome, RoutingWeight
 from app.db.session import AsyncSessionLocal
+import app.audit.logger as audit_logger
 
 _log = structlog.get_logger(__name__)
 
@@ -119,7 +120,17 @@ class PolicyTuner:
                         )
                     )
                 )
+                old_weight: float | None = None
                 if existing:
+                    old_row = await db.scalar(
+                        select(RoutingWeight.weight).where(
+                            and_(
+                                RoutingWeight.intent == intent,
+                                RoutingWeight.agent == agent,
+                            )
+                        )
+                    )
+                    old_weight = float(old_row) if old_row is not None else None
                     await db.execute(
                         text(
                             """
@@ -139,6 +150,19 @@ class PolicyTuner:
                     )
                     db.add(row)
                 written += 1
+
+                # Emit live SSE event for The Loop visualization (G.3)
+                audit_logger.fire_and_forget(
+                    "routing.weight_updated",
+                    agent=agent,
+                    payload={
+                        "intent": intent,
+                        "agent": agent,
+                        "old_weight": old_weight,
+                        "new_weight": weight,
+                    },
+                )
+
             await db.commit()
 
         return written

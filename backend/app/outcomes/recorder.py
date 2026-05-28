@@ -14,6 +14,7 @@ import structlog
 
 from app.db.models import Outcome
 from app.db.session import AsyncSessionLocal
+import app.audit.logger as audit_logger
 
 _log = structlog.get_logger(__name__)
 
@@ -86,6 +87,19 @@ async def record_outcome(
                 action=action,
                 outcome_type=outcome_type,
                 outcome_value=outcome_value,
+            )
+            # Emit live SSE event for The Loop visualization (G.3)
+            audit_logger.fire_and_forget(
+                "outcome.captured",
+                session_id=session_id,
+                turn_id=turn_id,
+                agent=agent,
+                payload={
+                    "outcome_type": outcome_type,
+                    "outcome_value": outcome_value,
+                    "intent": intent,
+                    "action": action,
+                },
             )
     except Exception as exc:
         # Never crash the calling code — outcome recording is best-effort

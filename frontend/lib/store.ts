@@ -7,6 +7,36 @@ import { create } from "zustand";
 import type { GatedAction, NextAction, VisualPayload } from "./types";
 
 // ---------------------------------------------------------------------------
+// Dispatch Theater types (G.2)
+// ---------------------------------------------------------------------------
+
+export interface ToolCallEntry {
+  tool: string;
+  startedAt: number;
+  durationMs?: number;
+}
+
+export type AgentStatus =
+  | "queued"
+  | "running"
+  | "complete"
+  | "partial"
+  | "failed";
+
+export interface TheaterAgentSlot {
+  name: string;
+  status: AgentStatus;
+  startedAt: number;
+  completedAt?: number;
+  toolCalls: ToolCallEntry[];
+}
+
+export interface DispatchTheaterState {
+  active: boolean;
+  agents: Record<string, TheaterAgentSlot>;
+}
+
+// ---------------------------------------------------------------------------
 // Transcript entry
 // ---------------------------------------------------------------------------
 
@@ -47,6 +77,9 @@ interface ConversationState {
   // Cleared at the start of every new turn so chips never feel stale.
   suggestedNextActions: NextAction[];
 
+  // Dispatch Theater (G.2) — parallel multi-agent visualization
+  dispatchTheater: DispatchTheaterState;
+
   // --- Actions ---
   setSessionId: (id: string) => void;
   appendUserTurn: (text: string) => void;
@@ -60,6 +93,13 @@ interface ConversationState {
   setIsStreaming: (value: boolean) => void;
   setSuggestedNextActions: (actions: NextAction[]) => void;
   clearSuggestedNextActions: () => void;
+  // Dispatch Theater actions
+  theaterAgentStarted: (name: string) => void;
+  theaterAgentToolCall: (name: string, tool: string) => void;
+  theaterAgentPartial: (name: string) => void;
+  theaterAgentComplete: (name: string) => void;
+  theaterAgentFailed: (name: string) => void;
+  theaterClear: () => void;
   reset: () => void;
 }
 
@@ -73,6 +113,8 @@ function nextId(): string {
   return `bubble-${++_bubbleCounter}-${Date.now()}`;
 }
 
+const EMPTY_THEATER: DispatchTheaterState = { active: false, agents: {} };
+
 export const useConversationStore = create<ConversationState>()((set, get) => ({
   sessionId: null,
   transcript: [],
@@ -82,6 +124,7 @@ export const useConversationStore = create<ConversationState>()((set, get) => ({
   pendingGated: null,
   isStreaming: false,
   suggestedNextActions: [],
+  dispatchTheater: EMPTY_THEATER,
 
   setSessionId: (id) => set({ sessionId: id }),
 
@@ -142,6 +185,91 @@ export const useConversationStore = create<ConversationState>()((set, get) => ({
   setSuggestedNextActions: (actions) => set({ suggestedNextActions: actions }),
   clearSuggestedNextActions: () => set({ suggestedNextActions: [] }),
 
+  // ── Dispatch Theater ────────────────────────────────────────────────────
+
+  theaterAgentStarted: (name) =>
+    set((s) => {
+      const slot: TheaterAgentSlot = {
+        name,
+        status: "running",
+        startedAt: Date.now(),
+        toolCalls: [],
+      };
+      const agents = { ...s.dispatchTheater.agents, [name]: slot };
+      return {
+        dispatchTheater: {
+          active: Object.keys(agents).length >= 2,
+          agents,
+        },
+      };
+    }),
+
+  theaterAgentToolCall: (name, tool) =>
+    set((s) => {
+      const existing = s.dispatchTheater.agents[name];
+      if (!existing) return s;
+      const entry: ToolCallEntry = { tool, startedAt: Date.now() };
+      const updated: TheaterAgentSlot = {
+        ...existing,
+        toolCalls: [...existing.toolCalls, entry],
+      };
+      return {
+        dispatchTheater: {
+          ...s.dispatchTheater,
+          agents: { ...s.dispatchTheater.agents, [name]: updated },
+        },
+      };
+    }),
+
+  theaterAgentPartial: (name) =>
+    set((s) => {
+      const existing = s.dispatchTheater.agents[name];
+      if (!existing) return s;
+      const updated: TheaterAgentSlot = { ...existing, status: "partial" };
+      return {
+        dispatchTheater: {
+          ...s.dispatchTheater,
+          agents: { ...s.dispatchTheater.agents, [name]: updated },
+        },
+      };
+    }),
+
+  theaterAgentComplete: (name) =>
+    set((s) => {
+      const existing = s.dispatchTheater.agents[name];
+      if (!existing) return s;
+      const updated: TheaterAgentSlot = {
+        ...existing,
+        status: "complete",
+        completedAt: Date.now(),
+      };
+      return {
+        dispatchTheater: {
+          ...s.dispatchTheater,
+          agents: { ...s.dispatchTheater.agents, [name]: updated },
+        },
+      };
+    }),
+
+  theaterAgentFailed: (name) =>
+    set((s) => {
+      const existing = s.dispatchTheater.agents[name];
+      if (!existing) return s;
+      const updated: TheaterAgentSlot = {
+        ...existing,
+        status: "failed",
+        completedAt: Date.now(),
+      };
+      return {
+        dispatchTheater: {
+          ...s.dispatchTheater,
+          agents: { ...s.dispatchTheater.agents, [name]: updated },
+        },
+      };
+    }),
+
+  theaterClear: () => set({ dispatchTheater: EMPTY_THEATER }),
+
   reset: () =>
     set({
       sessionId: null,
@@ -152,5 +280,6 @@ export const useConversationStore = create<ConversationState>()((set, get) => ({
       pendingGated: null,
       isStreaming: false,
       suggestedNextActions: [],
+      dispatchTheater: EMPTY_THEATER,
     }),
 }));
