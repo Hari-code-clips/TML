@@ -382,6 +382,22 @@ async def execute_tool(
                 tool=name,
                 payload={"token": ctx.gated_confirmation_token, "reason": "invalid_or_expired"},
             )
+            # Record gated_cancelled outcome (best-effort, non-blocking)
+            try:
+                import app.outcomes.recorder as _outcomes_mod
+                _outcomes_mod.record_outcome_nowait(
+                    customer_id=ctx.customer_id,
+                    session_id=ctx.session_id,
+                    turn_id=ctx.turn_id,
+                    agent=tool.owner_agent,
+                    intent=name,
+                    action=name,
+                    outcome_type="gated_cancelled",
+                    outcome_value=0.0,
+                    meta={"token": ctx.gated_confirmation_token, "reason": "invalid_or_expired"},
+                )
+            except Exception:
+                pass
             raise GatedConfirmationInvalid(
                 f"Gated confirmation token is invalid, expired, or already consumed "
                 f"for tool '{name}'."
@@ -395,6 +411,22 @@ async def execute_tool(
             reversibility=tool.reversibility.value,
             payload={"token": ctx.gated_confirmation_token, "args": args},
         )
+        # Record gated_confirmed outcome (best-effort, non-blocking)
+        try:
+            import app.outcomes.recorder as _outcomes_mod
+            _outcomes_mod.record_outcome_nowait(
+                customer_id=ctx.customer_id,
+                session_id=ctx.session_id,
+                turn_id=ctx.turn_id,
+                agent=tool.owner_agent,
+                intent=name,
+                action=name,
+                outcome_type="gated_confirmed",
+                outcome_value=1.0,
+                meta={"args": args},
+            )
+        except Exception:
+            pass
 
     # -----------------------------------------------------------------------
     # Invoke the handler (READ_ONLY, REVERSIBLE, and GATED post-confirmation)

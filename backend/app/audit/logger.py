@@ -1,6 +1,13 @@
-"""Audit logger — writes every state transition to audit_events and structured logs."""
+"""Audit logger — writes every state transition to audit_events and structured logs.
+
+Phase C addition: after writing the audit row, emits a Postgres NOTIFY on the
+'agent_events' channel with the event payload as JSON. This powers:
+  - Customer Profile Agent (LISTEN/NOTIFY subscriber)
+  - Admin live feed (SSE endpoint re-uses NOTIFY)
+"""
 
 import asyncio
+import json
 from typing import Any
 
 import structlog
@@ -9,6 +16,21 @@ from app.db.models import AuditEvent
 from app.db.session import AsyncSessionLocal
 
 _logger = structlog.get_logger(__name__)
+
+# Set to False in tests that don't have Postgres available
+_NOTIFY_ENABLED = True
+
+
+def disable_notify() -> None:
+    """Disable Postgres NOTIFY (for tests that don't have a real DB)."""
+    global _NOTIFY_ENABLED
+    _NOTIFY_ENABLED = False
+
+
+def enable_notify() -> None:
+    """Re-enable Postgres NOTIFY."""
+    global _NOTIFY_ENABLED
+    _NOTIFY_ENABLED = True
 
 
 async def log(  # noqa: A001
@@ -23,7 +45,11 @@ async def log(  # noqa: A001
     customer_id_hash: str | None = None,
     latency_ms: int | None = None,
 ) -> None:
-    """Write one audit row and a structured log line; uses an isolated session."""
+    """Write one audit row and a structured log line; uses an isolated session.
+
+    Also emits a Postgres NOTIFY on 'agent_events' so the Customer Profile Agent
+    and admin SSE feed can react in real time.
+    """
     _logger.info(
         "audit",
         event_type=event_type,
@@ -48,6 +74,47 @@ async def log(  # noqa: A001
         )
         session.add(event)
         await session.commit()
+
+        # Emit Postgres NOTIFY on agent_events channel for real-time subscribers
+        if _NOTIFY_ENABLED:
+            try:
+                notify_payload = json.dumps(
+                    {
+                        "event_type": event_type,
+                        "session_id": session_id,
+                        "turn_id": turn_id,
+                        "agent": agent,
+                        "tool": tool,
+                        "reversibility": reversibility,
+                        "latency_ms": latency_ms,
+                        "payload": payload,
+                    },
+                    default=str,
+                )
+                # Postgres NOTIFY payload is limited to 8000 bytes; truncate safely
+                if len(notify_payload) > 7900:
+                    notify_payload = json.dumps(
+                        {
+                            "event_type": event_type,
+                            "session_id": session_id,
+                            "agent": agent,
+                            "tool": tool,
+                        },
+                        default=str,
+                    )
+                conn = await session.connection()
+                await conn.execute(
+                    # Raw NOTIFY via asyncpg driver
+                    # sqlalchemy text() wrapping required for raw SQL in async session
+                    __import__("sqlalchemy").text(
+                        f"SELECT pg_notify('agent_events', :payload)"
+                    ),
+                    {"payload": notify_payload},
+                )
+                await session.commit()
+            except Exception as exc:
+                # NOTIFY failure must never crash audit writing
+                _logger.debug("audit.notify_failed", error=str(exc))
 
 
 def fire_and_forget(event_type: str, **kwargs: Any) -> None:

@@ -1,9 +1,9 @@
-"""SQLAlchemy 2.0 ORM models matching ARCHITECTURE.md §7."""
+"""SQLAlchemy 2.0 ORM models matching ARCHITECTURE.md §7 + Phase C additions."""
 
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import BigInteger, ForeignKey, Identity, Index, Integer, Numeric, TIMESTAMP, Text
+from sqlalchemy import BigInteger, ForeignKey, Identity, Index, Integer, Numeric, TIMESTAMP, Text, UniqueConstraint
 from sqlalchemy import text as sa_text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
@@ -235,3 +235,133 @@ class GatedToken(Base):
     args_hash: Mapped[str] = mapped_column(Text, nullable=False)
     expires_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), nullable=False)
     consumed_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True), nullable=True)
+
+
+# ---------------------------------------------------------------------------
+# Phase C — Closed-loop models
+# ---------------------------------------------------------------------------
+
+
+class Outcome(Base):
+    """One measurable outcome per agent action. Immutable once written."""
+
+    __tablename__ = "outcomes"
+
+    id: Mapped[int] = mapped_column(
+        BigInteger,
+        Identity(always=False, start=1, increment=1),
+        primary_key=True,
+        autoincrement=True,
+    )
+    customer_id: Mapped[str | None] = mapped_column(
+        Text, ForeignKey("customers.id"), nullable=True
+    )
+    session_id: Mapped[str | None] = mapped_column(
+        PG_UUID(as_uuid=False), nullable=True
+    )
+    turn_id: Mapped[str | None] = mapped_column(
+        PG_UUID(as_uuid=False), nullable=True
+    )
+    agent: Mapped[str] = mapped_column(Text, nullable=False)
+    intent: Mapped[str] = mapped_column(Text, nullable=False)
+    action: Mapped[str] = mapped_column(Text, nullable=False)
+    # conversion|nps|satisfaction|resolved|gated_confirmed|gated_cancelled
+    outcome_type: Mapped[str] = mapped_column(Text, nullable=False)
+    outcome_value: Mapped[Decimal | None] = mapped_column(Numeric, nullable=True)
+    captured_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.now(), nullable=False
+    )
+    meta: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+
+    __table_args__ = (
+        Index("outcomes_customer_idx", "customer_id"),
+        Index("outcomes_agent_idx", "agent"),
+        Index("outcomes_captured_idx", "captured_at"),
+    )
+
+
+class ProactiveTrigger(Base):
+    """Proposed autonomous agent action awaiting operator approval."""
+
+    __tablename__ = "proactive_triggers"
+
+    id: Mapped[str] = mapped_column(
+        PG_UUID(as_uuid=False),
+        primary_key=True,
+        server_default=sa_text("gen_random_uuid()"),
+    )
+    agent: Mapped[str] = mapped_column(Text, nullable=False)
+    customer_id: Mapped[str | None] = mapped_column(
+        Text, ForeignKey("customers.id"), nullable=True
+    )
+    trigger_reason: Mapped[str] = mapped_column(Text, nullable=False)
+    proposed_action: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    # proposed|approved|sent|cancelled
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="proposed")
+    # whatsapp|email|sms|in_app
+    channel: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.now(), nullable=False
+    )
+    actioned_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True), nullable=True)
+    actioned_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    __table_args__ = (
+        Index("proactive_status_idx", "status", "created_at"),
+    )
+
+
+class Anomaly(Base):
+    """Supervisor watcher finding. Persists until operator dismisses."""
+
+    __tablename__ = "anomalies"
+
+    id: Mapped[str] = mapped_column(
+        PG_UUID(as_uuid=False),
+        primary_key=True,
+        server_default=sa_text("gen_random_uuid()"),
+    )
+    metric: Mapped[str] = mapped_column(Text, nullable=False)
+    # HIGH|MEDIUM|LOW
+    severity: Mapped[str] = mapped_column(Text, nullable=False)
+    value: Mapped[Decimal | None] = mapped_column(Numeric, nullable=True)
+    threshold: Mapped[Decimal | None] = mapped_column(Numeric, nullable=True)
+    affected_agent: Mapped[str | None] = mapped_column(Text, nullable=True)
+    affected_tool: Mapped[str | None] = mapped_column(Text, nullable=True)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    # open|dismissed|resolved
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="open")
+    detected_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.now(), nullable=False
+    )
+    dismissed_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True), nullable=True)
+    dismissed_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    __table_args__ = (
+        Index("anomalies_status_idx", "status", "detected_at"),
+    )
+
+
+class RoutingWeight(Base):
+    """Policy tuner output — weight for a (intent, agent) routing pair."""
+
+    __tablename__ = "routing_weights"
+
+    id: Mapped[str] = mapped_column(
+        PG_UUID(as_uuid=False),
+        primary_key=True,
+        server_default=sa_text("gen_random_uuid()"),
+    )
+    intent: Mapped[str] = mapped_column(Text, nullable=False)
+    agent: Mapped[str] = mapped_column(Text, nullable=False)
+    weight: Mapped[Decimal] = mapped_column(Numeric, nullable=False, server_default="1.0")
+    # policy_tuner|manual
+    updated_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    __table_args__ = (
+        UniqueConstraint("intent", "agent", name="routing_weights_intent_agent_uq"),
+        Index("routing_weights_intent_idx", "intent"),
+    )

@@ -10,6 +10,7 @@ from sqlalchemy import select
 
 from app.audit import logger as audit
 from app.graphs.state import ConciergeState, SynthesizerOutput, VisualPayload
+from app.outcomes.recorder import record_outcome
 
 
 async def _load_model_from_db(model_id: str) -> dict | None:
@@ -296,6 +297,42 @@ async def run_synthesizer(state: ConciergeState) -> dict:
             "provider_used": llm_response.provider_used,
         },
     )
+
+    # C.1 — Capture conversion outcomes from successful gated tool calls.
+    # We inspect tool_calls_made across all sub-agent outputs for confirmed gated calls
+    # to conversion-relevant tools.
+    _CONVERSION_TOOLS = frozenset({
+        "book_test_drive", "reserve_vehicle", "book_service_slot",
+        "draft_subscription_contract", "dispatch_rsa",
+    })
+    try:
+        customer_id = state.get("customer_id")
+        extracted_intents: list[dict] = state.get("extracted_intents", [])
+        intent_name = "unknown"
+        for _intent in extracted_intents:
+            if _intent.get("primary"):
+                intent_name = _intent.get("name", "unknown")
+                break
+
+        for agent_name, output_dict in state.get("sub_agent_outputs", {}).items():
+            for tc in output_dict.get("tool_calls_made", []):
+                tool_name = tc.get("name", "")
+                if tool_name in _CONVERSION_TOOLS and tc.get("result") and not tc.get("error"):
+                    # Successful conversion-type tool call — record conversion outcome
+                    await record_outcome(
+                        customer_id=customer_id,
+                        session_id=session_id,
+                        turn_id=turn_id,
+                        agent=agent_name,
+                        intent=intent_name,
+                        action=tool_name,
+                        outcome_type="conversion",
+                        outcome_value=1.0,
+                        meta={"tool": tool_name, "result_keys": list((tc.get("result") or {}).keys())},
+                    )
+    except Exception:
+        # Never crash the synthesis — outcome capture is best-effort
+        pass
 
     return {
         "final_message": final_message,

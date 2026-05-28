@@ -13,6 +13,7 @@ from app.api.smoke import router as smoke_router
 from app.api.sessions import router as sessions_router
 from app.api.turns import router as turns_router
 from app.api.confirm import router as confirm_router
+from app.api.admin import router as admin_router
 from app.config import settings
 from app.db.session import engine
 
@@ -33,7 +34,7 @@ log = structlog.get_logger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Startup: verify DB connectivity, build graph, log configured providers."""
+    """Startup: verify DB connectivity, build graph, start scheduler + profile agent."""
     log.info(
         "startup",
         provider_primary=settings.provider_primary,
@@ -55,7 +56,42 @@ async def lifespan(app: FastAPI):
     except Exception as exc:
         log.warning("concierge_graph_build_failed", error=str(exc))
 
+    # Phase C — Start APScheduler (proactive agents + supervisor + policy tuner)
+    _scheduler = None
+    try:
+        from app.scheduler import build_scheduler
+        _scheduler = build_scheduler()
+        _scheduler.start()
+        log.info("scheduler_started", jobs=len(_scheduler.get_jobs()))
+    except Exception as exc:
+        log.warning("scheduler_start_failed", error=str(exc))
+
+    # Phase C — Start Customer Profile Agent background listener
+    _profile_task = None
+    try:
+        from app.agents.customer_profile_agent import start_profile_agent
+        _profile_task = start_profile_agent()
+        log.info("customer_profile_agent_started")
+    except Exception as exc:
+        log.warning("customer_profile_agent_start_failed", error=str(exc))
+
     yield
+
+    # Phase C — Shutdown scheduler cleanly
+    if _scheduler is not None:
+        try:
+            _scheduler.shutdown(wait=False)
+            log.info("scheduler_stopped")
+        except Exception as exc:
+            log.warning("scheduler_stop_failed", error=str(exc))
+
+    # Phase C — Cancel Customer Profile Agent task
+    if _profile_task is not None:
+        try:
+            from app.agents.customer_profile_agent import stop_profile_agent
+            stop_profile_agent()
+        except Exception:
+            pass
 
     await engine.dispose()
     log.info("shutdown")
@@ -80,3 +116,4 @@ app.include_router(smoke_router, prefix="/api")
 app.include_router(sessions_router, prefix="/api")
 app.include_router(turns_router, prefix="/api")
 app.include_router(confirm_router, prefix="/api")
+app.include_router(admin_router, prefix="/api")
