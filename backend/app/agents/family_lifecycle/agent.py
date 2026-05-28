@@ -34,4 +34,9 @@ class FamilyLifecycleSubAgent(BaseSubAgent):
         return " ".join(parts) if parts else "Life event noted. We'll personalize your vehicle recommendations."
 
 
-register_sub_agent("family_lifecycle", FamilyLifecycleSubAgent())
+register_sub_agent("family_lifecycle", FamilyLifecycleSubAgent(), metadata={
+    "display_name": "Family Lifecycle",
+    "charter": "Record life events (new baby, school admission, job change) and update vehicle recommendations.",
+    "lifecycle_stage": "loyalist",
+    "icon": "family_restroom",
+})

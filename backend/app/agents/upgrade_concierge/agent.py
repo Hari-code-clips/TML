@@ -35,4 +35,9 @@ class UpgradeConciergeSub(BaseSubAgent):
         return "Upgrade offer prepared — great savings available for loyal Tata customers!"
 
 
-register_sub_agent("upgrade_concierge", UpgradeConciergeSub())
+register_sub_agent("upgrade_concierge", UpgradeConciergeSub(), metadata={
+    "display_name": "Upgrade Concierge",
+    "charter": "Proactive upgrade offer for loyal owners — trade-in value + loyalty bonus + personalised new model.",
+    "lifecycle_stage": "loyalist",
+    "icon": "upgrade",
+})

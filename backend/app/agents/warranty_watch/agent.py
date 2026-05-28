@@ -41,4 +41,9 @@ class WarrantyWatchSubAgent(BaseSubAgent):
         return msg
 
 
-register_sub_agent("warranty_watch", WarrantyWatchSubAgent())
+register_sub_agent("warranty_watch", WarrantyWatchSubAgent(), metadata={
+    "display_name": "Warranty Watch",
+    "charter": "Check warranty validity, extended warranty options, and AMC renewal for your vehicle.",
+    "lifecycle_stage": "owner",
+    "icon": "verified_user",
+})

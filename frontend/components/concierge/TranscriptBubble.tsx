@@ -6,6 +6,8 @@
  * Concierge: bg-surface-container-low, 10px radius, left-aligned.
  * User: bg-primary-container text-on-primary-container, 10px radius, right-aligned.
  * Timestamp shown below each bubble in mono style.
+ *
+ * Phase H.4: accepts optional `media` ReactNode rendered above the text.
  */
 
 import { cn } from "@/lib/cn";
@@ -15,6 +17,8 @@ type Role = "concierge" | "user";
 interface TranscriptBubbleProps {
   role: Role;
   streaming?: boolean;
+  /** Optional media to render above the text content inside the bubble. */
+  media?: React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -26,6 +30,7 @@ function formatTime(): string {
 export default function TranscriptBubble({
   role,
   streaming = false,
+  media,
   children,
 }: TranscriptBubbleProps) {
   const isUser = role === "user";
@@ -40,7 +45,7 @@ export default function TranscriptBubble({
     >
       <div
         className={cn(
-          "max-w-[90%] px-unit-md py-[10px] font-body text-body-sm",
+          "max-w-[90%] font-body text-body-sm overflow-hidden",
           isUser
             ? "bg-primary-container text-on-primary-container"
             : "bg-surface-container-low text-on-surface",
@@ -49,15 +54,25 @@ export default function TranscriptBubble({
           borderRadius: isUser ? "10px 10px 2px 10px" : "10px 10px 10px 2px",
         }}
       >
-        {children}
-        {streaming && (
-          <span
-            className="inline-block w-[1ch] animate-[caretBlink_0.8s_ease-in-out_infinite] ml-[1px] text-primary"
-            aria-hidden="true"
-          >
-            ▍
-          </span>
+        {/* Phase H.4 — inline media above text (no padding, fills width) */}
+        {media && !isUser && (
+          <div className="w-full" data-testid="bubble-inline-media">
+            {media}
+          </div>
         )}
+
+        {/* Text content */}
+        <div className={cn("px-unit-md py-[10px]", media && !isUser && "pt-unit-sm")}>
+          {children}
+          {streaming && (
+            <span
+              className="inline-block w-[1ch] animate-[caretBlink_0.8s_ease-in-out_infinite] ml-[1px] text-primary"
+              aria-hidden="true"
+            >
+              ▍
+            </span>
+          )}
+        </div>
       </div>
       {/* Timestamp */}
       {!streaming && (

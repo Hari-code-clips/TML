@@ -355,6 +355,23 @@ async def _mock_sales_structured(state: dict, entities: dict) -> dict:
             import logging
             logging.getLogger(__name__).warning("reserve_vehicle mock error: %s", exc)
 
+    # Phase H — build thinking trace bullets
+    display_name = recommended_models[0].get("display_name", model_id) if recommended_models else model_id
+    thinking = [
+        f"User wants {display_name.replace('_', ' ')}",
+        f"Catalog hit: {display_name}",
+    ]
+    if "get_price" in intent_names and city:
+        thinking.append(f"Fetching on-road price for {city}")
+    elif on_road_price:
+        thinking.append(f"Price data retrieved for {city}")
+    else:
+        thinking.append("Showing model overview")
+    if "book_test_drive" in intent_names:
+        thinking.append("Routing to test drive booking flow")
+    elif "reserve_vehicle" in intent_names:
+        thinking.append("Reservation requires gated confirmation")
+
     return {
         "recommended_models": recommended_models,
         "selected_variant": selected_variant,
@@ -362,6 +379,7 @@ async def _mock_sales_structured(state: dict, entities: dict) -> dict:
         "next_action": next_action,
         "visual_hint": visual_hint,
         "_pending_confirmations": pending_confirmations,
+        "_thinking": thinking,
     }
 
 
@@ -537,8 +555,10 @@ async def call_mock(
                 entities = _extract_entities(user_message)
         structured_raw = await _mock_sales_structured(state or {}, entities)
         pending = structured_raw.pop("_pending_confirmations", [])
+        thinking = structured_raw.pop("_thinking", [])
         structured = structured_raw
         structured["_pending_confirmations"] = pending
+        structured["_thinking"] = thinking
         text = ""
     elif schema_name == "SynthesizerOutput":
         # Extract sub-agent outputs from system message or user message

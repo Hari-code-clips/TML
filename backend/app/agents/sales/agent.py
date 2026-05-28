@@ -66,4 +66,9 @@ class SalesSubAgent(BaseSubAgent):
 
 
 # Register singleton at import time
-register_sub_agent("sales", SalesSubAgent())
+register_sub_agent("sales", SalesSubAgent(), metadata={
+    "display_name": "Sales",
+    "charter": "Help you navigate the Tata lineup, configure variants, get on-road prices, and book test drives.",
+    "lifecycle_stage": "research",
+    "icon": "directions_car",
+})

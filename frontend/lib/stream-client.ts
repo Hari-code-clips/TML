@@ -50,6 +50,7 @@ export type StreamEvent =
         suggested_next_actions?: NextAction[];
       };
     }
+  | { type: "agent.thinking"; data: { name: string; bullet: string; index: number; total: number } }
   | { type: "error"; data: { message: string; code: number } };
 
 // ---------------------------------------------------------------------------
@@ -144,6 +145,38 @@ export async function* streamTurnWithContext(
         Accept: "text/event-stream",
       },
       body: JSON.stringify(body),
+    },
+  );
+
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+  }
+
+  if (!response.body) {
+    throw new Error("Response body is null — SSE not supported");
+  }
+
+  const reader = response.body.getReader();
+  yield* _readSseStream(reader);
+}
+
+/**
+ * streamAgentTurn — Direct single-agent SSE stream (Phase H.3).
+ * Hits /api/agents/{name}/turns — bypasses intent router.
+ */
+export async function* streamAgentTurn(
+  agentName: string,
+  text: string,
+): AsyncGenerator<StreamEvent> {
+  const response = await fetch(
+    `${BACKEND_URL}/api/agents/${encodeURIComponent(agentName)}/turns`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "text/event-stream",
+      },
+      body: JSON.stringify({ text }),
     },
   );
 

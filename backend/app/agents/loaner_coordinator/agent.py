@@ -31,4 +31,9 @@ class LoanerCoordinatorSubAgent(BaseSubAgent):
         return "Loaner vehicle request submitted."
 
 
-register_sub_agent("loaner_coordinator", LoanerCoordinatorSubAgent())
+register_sub_agent("loaner_coordinator", LoanerCoordinatorSubAgent(), metadata={
+    "display_name": "Loaner Coordinator",
+    "charter": "Arrange a courtesy loaner vehicle while your car is in for service.",
+    "lifecycle_stage": "owner",
+    "icon": "car_rental",
+})

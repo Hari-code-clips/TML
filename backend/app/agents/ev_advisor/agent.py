@@ -66,4 +66,9 @@ class EvAdvisorSubAgent(BaseSubAgent):
 
 
 # Register singleton at import time
-register_sub_agent("ev_advisor", EvAdvisorSubAgent())
+register_sub_agent("ev_advisor", EvAdvisorSubAgent(), metadata={
+    "display_name": "EV Advisor",
+    "charter": "Check real-world range, plan EV trips, find Tata Power chargers, and compare EV vs ICE TCO.",
+    "lifecycle_stage": "research",
+    "icon": "electric_car",
+})

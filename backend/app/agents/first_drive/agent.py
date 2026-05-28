@@ -31,4 +31,9 @@ class FirstDriveSubAgent(BaseSubAgent):
         return "Thank you for sharing your first drive experience!"
 
 
-register_sub_agent("first_drive", FirstDriveSubAgent())
+register_sub_agent("first_drive", FirstDriveSubAgent(), metadata={
+    "display_name": "First Drive",
+    "charter": "Capture first-drive feedback, unlock welcome offers, and schedule your 500 km first service.",
+    "lifecycle_stage": "owner",
+    "icon": "flag",
+})

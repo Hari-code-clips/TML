@@ -41,5 +41,9 @@ class Settings(BaseSettings):
     admin_phone_numbers: str = "+91 90000 00000,+91 90000 00001"
     cors_origins: str = "http://localhost:3000"
 
+    # Phase H — ElevenLabs TTS
+    elevenlabs_api_key: str = ""
+    elevenlabs_voice_id: str = "21m00Tcm4TlvDq8ikWAM"  # Rachel voice
+
 
 settings = Settings()

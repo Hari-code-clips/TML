@@ -2,7 +2,7 @@
  * Browser voice helpers for the Tata Motors Sales Concierge.
  *
  * Input: browser SpeechRecognition (webkitSpeechRecognition / SpeechRecognition).
- * Output: browser SpeechSynthesisUtterance with en-IN voice preference.
+ * Output: ElevenLabs premium TTS via backend proxy, with browser TTS fallback.
  *
  * Both helpers degrade gracefully when the browser doesn't support the APIs.
  *
@@ -16,9 +16,17 @@
  *        (default 2500ms — long enough to swallow a normal breath).
  *   The interim transcript is also exposed live so the caller can render
  *   it in the chat input while the user is still talking.
+ *
+ * Phase H addition: speakElevenLabs() proxies through the backend to get
+ * premium Rachel voice. Falls back to speakBrowser() on 503 or any failure.
+ * The exported speak() is the single entry point all callers use.
  */
 
 export type VoiceState = "idle" | "listening" | "processing";
+
+const BACKEND_URL =
+  (typeof process !== "undefined" && process.env?.NEXT_PUBLIC_BACKEND_URL) ||
+  "http://localhost:8000";
 
 // ---------------------------------------------------------------------------
 // SpeechRecognition
@@ -102,7 +110,7 @@ export function createSpeechRecognition(
 
   const recognition = new (SpeechRecognitionAPI as new () => Record<string, unknown>)();
   recognition.lang = "en-IN";
-  recognition.continuous = true; // ← key change: keep listening through pauses
+  recognition.continuous = true; // keep listening through pauses
   recognition.interimResults = true;
 
   function clearSilenceTimer() {
@@ -212,10 +220,10 @@ export function createSpeechRecognition(
 }
 
 // ---------------------------------------------------------------------------
-// Speech synthesis
+// Speech synthesis — browser fallback
 // ---------------------------------------------------------------------------
 
-export function speak(text: string, opts?: { lang?: string }): void {
+export function speakBrowser(text: string, opts?: { lang?: string }): void {
   if (
     typeof window === "undefined" ||
     !window.speechSynthesis ||
@@ -237,4 +245,81 @@ export function speak(text: string, opts?: { lang?: string }): void {
   if (indiaVoice) utterance.voice = indiaVoice;
 
   window.speechSynthesis.speak(utterance);
+}
+
+// ---------------------------------------------------------------------------
+// ElevenLabs TTS via backend proxy (Phase H)
+// ---------------------------------------------------------------------------
+
+// Track currently playing audio so subsequent calls stop the prior one
+let _currentAudio: HTMLAudioElement | null = null;
+
+export async function speakElevenLabs(
+  text: string,
+  opts?: { voiceId?: string },
+): Promise<void> {
+  if (typeof window === "undefined") return;
+
+  // Stop any currently playing audio
+  if (_currentAudio) {
+    try {
+      _currentAudio.pause();
+      _currentAudio.src = "";
+    } catch {
+      // ignore
+    }
+    _currentAudio = null;
+  }
+
+  try {
+    const body: Record<string, unknown> = { text };
+    if (opts?.voiceId) body.voice_id = opts.voiceId;
+
+    // Get JWT from storage if available for authenticated requests
+    let authHeader: Record<string, string> = {};
+    if (typeof localStorage !== "undefined") {
+      const token = localStorage.getItem("tata_jwt");
+      if (token) authHeader = { Authorization: `Bearer ${token}` };
+    }
+
+    const response = await fetch(`${BACKEND_URL}/api/voice/synthesize`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...authHeader,
+      },
+      body: JSON.stringify(body),
+    });
+
+    if (!response.ok) {
+      // 503 with fallback hint — use browser TTS
+      speakBrowser(text);
+      return;
+    }
+
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const audio = new Audio(url);
+    _currentAudio = audio;
+
+    audio.addEventListener("ended", () => {
+      URL.revokeObjectURL(url);
+      if (_currentAudio === audio) _currentAudio = null;
+    });
+
+    await audio.play();
+  } catch {
+    // Network error, parsing error, or play() rejection — fall back to browser TTS
+    speakBrowser(text);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Unified speak() — ElevenLabs with browser fallback
+// All existing callers use this. They get ElevenLabs transparently.
+// ---------------------------------------------------------------------------
+
+export function speak(text: string, opts?: { lang?: string }): void {
+  // Fire-and-forget: we call speakElevenLabs which falls back internally
+  speakElevenLabs(text).catch(() => speakBrowser(text, opts));
 }

@@ -37,4 +37,9 @@ class RecallWatchSubAgent(BaseSubAgent):
         return msg
 
 
-register_sub_agent("recall_watch", RecallWatchSubAgent())
+register_sub_agent("recall_watch", RecallWatchSubAgent(), metadata={
+    "display_name": "Recall Watch",
+    "charter": "Check active safety recalls for your VIN and book free rectification at an authorized dealer.",
+    "lifecycle_stage": "owner",
+    "icon": "warning",
+})

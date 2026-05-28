@@ -37,4 +37,9 @@ class CarbonCoachSubAgent(BaseSubAgent):
         return "CO2 savings calculated. Every km in your EV makes a difference!"
 
 
-register_sub_agent("carbon_coach", CarbonCoachSubAgent())
+register_sub_agent("carbon_coach", CarbonCoachSubAgent(), metadata={
+    "display_name": "Carbon Coach",
+    "charter": "Track your CO2 savings versus petrol, earn green badges, and compare your environmental impact.",
+    "lifecycle_stage": "owner",
+    "icon": "eco",
+})

@@ -16,6 +16,8 @@ import NextActionChips from "./NextActionChips";
 import GatedActionPrompt from "./GatedActionPrompt";
 import VoiceButton from "./VoiceButton";
 import DispatchTheater from "./DispatchTheater";
+import ThinkingTrace from "./ThinkingTrace";
+import InlineMediaPanel from "./InlineMediaPanel";
 import { cn } from "@/lib/cn";
 import { createSession } from "@/lib/api";
 import { useConversationStore } from "@/lib/store";
@@ -74,6 +76,8 @@ export default function ConciergeDrawer({
     activeSubAgents,
     suggestedNextActions,
     dispatchTheater,
+    currentTurnThinking,
+    currentBubbleMedia,
   } = useConversationStore();
 
   const { send } = useTurnStreamWithContext(sessionId, currentTab);
@@ -319,19 +323,44 @@ export default function ConciergeDrawer({
               How can I help you today?
             </p>
           )}
-          {transcript.map((entry) => (
-            <div key={entry.id} className="flex flex-col gap-[4px]">
-              <TranscriptBubble role={entry.role} streaming={entry.streaming}>
-                {entry.text || (entry.streaming ? "" : "...")}
-              </TranscriptBubble>
-              {/* Typing hint below last streaming concierge bubble */}
-              {entry.streaming && entry.role === "concierge" && !entry.text && (
-                <span className="self-start font-mono text-[11px] italic text-on-surface-variant pl-1">
-                  Concierge is typing...
-                </span>
-              )}
-            </div>
-          ))}
+          {transcript.map((entry, idx) => {
+            const isLastBubble = idx === transcript.length - 1;
+            const hasInlineMedia =
+              entry.role === "concierge" &&
+              isLastBubble &&
+              currentBubbleMedia != null;
+
+            return (
+              <div key={entry.id} className="flex flex-col gap-[4px]">
+                <TranscriptBubble
+                  role={entry.role}
+                  streaming={entry.streaming}
+                  media={
+                    hasInlineMedia ? (
+                      <InlineMediaPanel visualPayload={currentBubbleMedia!} />
+                    ) : undefined
+                  }
+                >
+                  {entry.text || (entry.streaming ? "" : "...")}
+                </TranscriptBubble>
+                {/* Typing hint below last streaming concierge bubble */}
+                {entry.streaming && entry.role === "concierge" && !entry.text && (
+                  <span className="self-start font-mono text-[11px] italic text-on-surface-variant pl-1">
+                    Concierge is typing...
+                  </span>
+                )}
+                {/* Phase H.2 — Thinking trace under last concierge bubble */}
+                {entry.role === "concierge" &&
+                  isLastBubble &&
+                  Object.keys(currentTurnThinking).length > 0 && (
+                    <ThinkingTrace
+                      agents={currentTurnThinking}
+                      isStreaming={isStreaming}
+                    />
+                  )}
+              </div>
+            );
+          })}
 
           {isStreaming && !transcript.some((e) => e.streaming) && (
             <TypingIndicator />

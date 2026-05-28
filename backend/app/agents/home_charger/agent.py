@@ -36,4 +36,9 @@ class HomeChargerSubAgent(BaseSubAgent):
         return " ".join(parts) if parts else "Home charger consultation initiated."
 
 
-register_sub_agent("home_charger", HomeChargerSubAgent())
+register_sub_agent("home_charger", HomeChargerSubAgent(), metadata={
+    "display_name": "Home Charger",
+    "charter": "Survey your home wiring, recommend a charger, and schedule Tata Power EZ installation.",
+    "lifecycle_stage": "owner",
+    "icon": "home",
+})

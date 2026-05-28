@@ -35,4 +35,9 @@ class DeliveryTrackerSubAgent(BaseSubAgent):
         return "Delivery status retrieved."
 
 
-register_sub_agent("delivery_tracker", DeliveryTrackerSubAgent())
+register_sub_agent("delivery_tracker", DeliveryTrackerSubAgent(), metadata={
+    "display_name": "Delivery Tracker",
+    "charter": "Real-time vehicle delivery status, estimated arrival, and pre-delivery inspection checklist.",
+    "lifecycle_stage": "buyer",
+    "icon": "local_shipping",
+})

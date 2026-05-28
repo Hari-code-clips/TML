@@ -54,4 +54,9 @@ class SubscriptionSubAgent(BaseSubAgent):
 
 
 # Register singleton at import time
-register_sub_agent("subscription", SubscriptionSubAgent())
+register_sub_agent("subscription", SubscriptionSubAgent(), metadata={
+    "display_name": "Subscription",
+    "charter": "Quote and draft flexible subscription plans — pay monthly, swap models, include service.",
+    "lifecycle_stage": "purchase",
+    "icon": "autorenew",
+})

@@ -288,25 +288,26 @@ describe("createSpeechRecognition", () => {
 
 describe("speak", () => {
   it("does not throw when speechSynthesis is absent", async () => {
-    const { speak } = await import("@/lib/voice");
+    // speakBrowser degrades gracefully with no speechSynthesis
+    const { speakBrowser } = await import("@/lib/voice");
 
     const orig = window.speechSynthesis;
     // @ts-expect-error — intentionally removing
     delete window.speechSynthesis;
 
-    expect(() => speak("Hello")).not.toThrow();
+    expect(() => speakBrowser("Hello")).not.toThrow();
 
     window.speechSynthesis = orig;
   });
 
-  it("calls speechSynthesis.speak when available", async () => {
-    const { speak } = await import("@/lib/voice");
+  it("calls speechSynthesis.speak when available (speakBrowser)", async () => {
+    const { speakBrowser } = await import("@/lib/voice");
 
     const mockSpeak = vi.fn();
     const mockCancel = vi.fn();
     const mockGetVoices = vi.fn().mockReturnValue([]);
 
-    // Mock SpeechSynthesisUtterance so speak() can call it
+    // Mock SpeechSynthesisUtterance so speakBrowser() can call it
     const MockUtterance = vi.fn().mockImplementation((text: string) => ({
       text,
       lang: "en-IN",
@@ -328,7 +329,7 @@ describe("speak", () => {
       writable: true,
     });
 
-    speak("Hello Tata");
+    speakBrowser("Hello Tata");
 
     expect(mockCancel).toHaveBeenCalledOnce();
     expect(mockSpeak).toHaveBeenCalledOnce();
@@ -343,8 +344,8 @@ describe("speak", () => {
     });
   });
 
-  it("sets lang to en-IN by default", async () => {
-    const { speak } = await import("@/lib/voice");
+  it("speakBrowser sets lang to en-IN by default", async () => {
+    const { speakBrowser } = await import("@/lib/voice");
 
     let capturedUtterance: { text: string; lang: string } | null = null;
 
@@ -368,7 +369,7 @@ describe("speak", () => {
       writable: true,
     });
 
-    speak("Namaste");
+    speakBrowser("Namaste");
 
     expect(capturedUtterance).not.toBeNull();
     expect(capturedUtterance!.lang).toBe("en-IN");
@@ -380,5 +381,20 @@ describe("speak", () => {
       configurable: true,
       writable: true,
     });
+  });
+
+  it("speak() is exported and doesn't throw (fire-and-forget)", async () => {
+    // speak() is the unified entry point that tries ElevenLabs then falls back
+    // It fires async — we just verify it doesn't throw synchronously
+    const { speak } = await import("@/lib/voice");
+
+    const origFetch = global.fetch;
+    // Mock fetch to return 503 so ElevenLabs path falls back to browser
+    global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 503 }) as typeof fetch;
+
+    expect(() => speak("Hello")).not.toThrow();
+
+    // Restore
+    global.fetch = origFetch;
   });
 });

@@ -30,4 +30,9 @@ class AppPairingSubAgent(BaseSubAgent):
         return "Please download the iRA Connected app and I'll help you pair your vehicle."
 
 
-register_sub_agent("app_pairing", AppPairingSubAgent())
+register_sub_agent("app_pairing", AppPairingSubAgent(), metadata={
+    "display_name": "App Pairing",
+    "charter": "Step-by-step iRA Connected app pairing and vehicle connectivity troubleshooting.",
+    "lifecycle_stage": "owner",
+    "icon": "smartphone",
+})

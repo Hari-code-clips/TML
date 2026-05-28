@@ -23,6 +23,7 @@ export function useTurnStreamWithContext(
     appendTokenDelta,
     finalizeConciergeBubble,
     setVisualPayload,
+    setCurrentBubbleMedia,
     setPendingGated,
     setActiveSubAgents,
     setIsStreaming,
@@ -33,6 +34,8 @@ export function useTurnStreamWithContext(
     theaterAgentPartial,
     theaterAgentComplete,
     theaterClear,
+    appendTurnThinkingBullet,
+    clearTurnThinking,
   } = useConversationStore();
 
   const send = useCallback(
@@ -41,9 +44,11 @@ export function useTurnStreamWithContext(
 
       appendUserTurn(text);
       appendConciergeBubble();
-      // Clear chips and theater at the start of each turn
+      // Clear chips, theater, and thinking trace at the start of each turn
       clearSuggestedNextActions();
       theaterClear();
+      clearTurnThinking();
+      setCurrentBubbleMedia(null);
 
       try {
         const stream = streamTurnWithContext(sessionId, text, currentTab, {
@@ -75,9 +80,15 @@ export function useTurnStreamWithContext(
               appendTokenDelta(event.data.text);
               break;
 
+            case "agent.thinking":
+              appendTurnThinkingBullet(event.data.name, event.data.bullet);
+              break;
+
             case "visual.payload": {
               const payload = event.data as VisualPayload;
               setVisualPayload(payload);
+              // Also attach to the bubble for inline display (H.4)
+              setCurrentBubbleMedia(payload);
               break;
             }
 
@@ -122,6 +133,7 @@ export function useTurnStreamWithContext(
       appendTokenDelta,
       finalizeConciergeBubble,
       setVisualPayload,
+      setCurrentBubbleMedia,
       setPendingGated,
       setActiveSubAgents,
       setIsStreaming,
@@ -129,6 +141,8 @@ export function useTurnStreamWithContext(
       theaterAgentPartial,
       theaterAgentComplete,
       theaterClear,
+      appendTurnThinkingBullet,
+      clearTurnThinking,
     ],
   );
 

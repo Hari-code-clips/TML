@@ -23,6 +23,7 @@ import React, {
 import { cn } from "@/lib/cn";
 import { DEMO_CHAPTERS } from "@/lib/demo-script";
 import type { Chapter } from "@/lib/demo-script";
+import ConciergeDrawer from "@/components/concierge/ConciergeDrawer";
 
 // Stage components
 import ModelRecommendationGrid from "@/components/visual/ModelRecommendationGrid";
@@ -38,6 +39,17 @@ import FirstDriveFeedback from "@/components/visual/FirstDriveFeedback";
 // ---------------------------------------------------------------------------
 
 type PlayState = "playing" | "paused";
+
+// Per-chapter suggested prompts for the "Try it yourself" mode
+const CHAPTER_SUGGESTIONS: Record<number, string> = {
+  0: "Show me the Curvv EV — what makes it special?",
+  1: "What would my EMI be on a Curvv EV?",
+  2: "I'd like to book a test drive for the Curvv EV",
+  3: "I want to reserve the Curvv EV — how do I put a deposit?",
+  4: "What should I check on my first drive experience?",
+  5: "Plan an EV road trip from Bangalore to Mysore",
+  6: "I have a tyre burst on the highway — help!",
+};
 
 // ---------------------------------------------------------------------------
 // Behind-the-scenes log line writer
@@ -423,6 +435,9 @@ export default function DemoPage() {
   const [playState, setPlayState] = useState<PlayState>("playing");
   const [muted, setMuted] = useState(false);
   const [elapsedPct, setElapsedPct] = useState(0);
+  // Phase H.5 — "Try it yourself" mode
+  const [tryItMode, setTryItMode] = useState(false);
+  const drawerRef = useRef<{ open: () => void; triggerVoice: () => void } | null>(null);
 
   const chapter = DEMO_CHAPTERS[chapterIdx];
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -540,12 +555,36 @@ export default function DemoPage() {
     });
   }, [cancel]);
 
+  const handleTryItToggle = useCallback(() => {
+    setTryItMode((prev) => {
+      const next = !prev;
+      if (next) {
+        // Entering try-it mode — pause auto-play
+        setPlayState("paused");
+        cancel();
+        clearTimers();
+      } else {
+        // Leaving try-it mode — resume auto-play
+        setPlayState("playing");
+      }
+      return next;
+    });
+  }, [cancel, clearTimers]);
+
   // ── Render ─────────────────────────────────────────────────────────────
   return (
     <div
       className="min-h-screen bg-background flex flex-col"
       data-testid="demo-page"
     >
+      {/* Phase H.5 — ConciergeDrawer overlay in try-it mode */}
+      {tryItMode && (
+        <ConciergeDrawer
+          currentTab="explore"
+          defaultOpen={true}
+          onRef={(api) => { drawerRef.current = api; }}
+        />
+      )}
       {/* ── Brand strip ──────────────────────────────────────────────────── */}
       <div
         className="flex-shrink-0 flex items-center justify-between px-unit-lg border-b border-outline-variant"
@@ -578,6 +617,25 @@ export default function DemoPage() {
           </span>
         </div>
         <div className="flex items-center gap-unit-sm">
+          {/* Try it yourself toggle */}
+          <button
+            onClick={handleTryItToggle}
+            aria-pressed={tryItMode}
+            aria-label={tryItMode ? "Stop interactive mode" : "Try it yourself"}
+            data-testid="demo-try-it-btn"
+            className={cn(
+              "flex items-center gap-unit-xs px-unit-md py-[5px] rounded-full font-mono text-[10px] uppercase tracking-widest border transition-all duration-200",
+              tryItMode
+                ? "bg-primary text-on-primary border-primary"
+                : "border-primary text-primary hover:bg-primary/10",
+            )}
+          >
+            <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+              {tryItMode ? "stop_circle" : "touch_app"}
+            </span>
+            {tryItMode ? "Exit" : "Try it"}
+          </button>
+
           <button
             onClick={handleMute}
             aria-label={muted ? "Unmute narration" : "Mute narration"}
@@ -726,6 +784,24 @@ export default function DemoPage() {
           </div>
         </div>
       </div>
+
+      {/* ── Try it yourself — context banner ─────────────────────────────── */}
+      {tryItMode && (
+        <div
+          className="flex-shrink-0 px-unit-lg py-unit-xs border-t border-primary/30 bg-primary/5 flex items-center gap-unit-sm"
+          data-testid="try-it-context-bar"
+        >
+          <span className="material-symbols-outlined text-[14px] text-primary" aria-hidden="true">
+            tips_and_updates
+          </span>
+          <span className="font-mono text-[10px] text-primary uppercase tracking-widest">
+            Chapter {chapterIdx + 1} — Try:
+          </span>
+          <span className="font-body text-body-sm text-on-surface-variant">
+            {CHAPTER_SUGGESTIONS[chapterIdx] ?? "Ask me anything about Tata vehicles"}
+          </span>
+        </div>
+      )}
 
       {/* ── Playback controls ─────────────────────────────────────────────── */}
       <div

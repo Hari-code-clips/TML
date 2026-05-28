@@ -178,6 +178,20 @@ async def _stream_turn(
                 elif node_name == "dispatch":
                     sub_agent_outputs: dict = node_output.get("sub_agent_outputs", {})
                     for agent_name, output in sub_agent_outputs.items():
+                        # Phase H — emit thinking bullets before subagent.complete
+                        thinking_bullets: list[str] = output.get("thinking", [])
+                        for idx, bullet in enumerate(thinking_bullets):
+                            yield _sse_event(
+                                "agent.thinking",
+                                {
+                                    "name": agent_name,
+                                    "bullet": bullet,
+                                    "index": idx,
+                                    "total": len(thinking_bullets),
+                                },
+                            )
+                            await asyncio.sleep(0.4)
+
                         yield _sse_event(
                             "subagent.complete",
                             {
@@ -189,6 +203,7 @@ async def _stream_turn(
                                     "pending_confirmations": output.get(
                                         "pending_confirmations", []
                                     ),
+                                    "thinking": thinking_bullets,
                                 },
                             },
                         )

@@ -35,4 +35,9 @@ class VisualizerSubAgent(BaseSubAgent):
 
 
 # Register singleton
-register_sub_agent("visualizer", VisualizerSubAgent())
+register_sub_agent("visualizer", VisualizerSubAgent(), metadata={
+    "display_name": "Visualizer",
+    "charter": "Generate AI lifestyle images of your family in a Tata vehicle using Gemini Flash.",
+    "lifecycle_stage": "research",
+    "icon": "image",
+})

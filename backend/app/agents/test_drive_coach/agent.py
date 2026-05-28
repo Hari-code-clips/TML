@@ -37,4 +37,9 @@ class TestDriveCoachSubAgent(BaseSubAgent):
         return " ".join(parts) if parts else "Test drive details prepared."
 
 
-register_sub_agent("test_drive_coach", TestDriveCoachSubAgent())
+register_sub_agent("test_drive_coach", TestDriveCoachSubAgent(), metadata={
+    "display_name": "Test Drive Coach",
+    "charter": "Book slots at the nearest dealer, suggest a route that highlights the car, and send confirmation.",
+    "lifecycle_stage": "research",
+    "icon": "route",
+})

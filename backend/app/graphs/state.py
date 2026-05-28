@@ -112,6 +112,8 @@ class SubAgentOutput(BaseModel):
     # Sub-agents can propose contextual cross-sell actions; the synthesizer
     # picks the best 2-3 across all sub-agents for the final response.
     suggested_next_actions: list[NextAction] = []
+    # Phase H — reasoning bullets surfaced to the frontend as "Thinking" trace
+    thinking: list[str] = []  # 2-4 short reasoning steps (≤80 chars each)
 
 
 class VisualPayload(BaseModel):

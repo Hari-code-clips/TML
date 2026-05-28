@@ -37,4 +37,9 @@ def _next_tier(current: str) -> str:
     return tiers.get(current, "the next level")
 
 
-register_sub_agent("loyalty_tier", LoyaltyTierSubAgent())
+register_sub_agent("loyalty_tier", LoyaltyTierSubAgent(), metadata={
+    "display_name": "Loyalty Tier",
+    "charter": "Check NeuCoins balance, tier status, upgrade rewards, and redeem Tata Neu points.",
+    "lifecycle_stage": "loyalist",
+    "icon": "workspace_premium",
+})

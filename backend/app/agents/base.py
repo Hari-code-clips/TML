@@ -165,6 +165,7 @@ class BaseSubAgent(ABC):
         structured: dict = {}
         summary = ""
         visual_hint: str | None = None
+        thinking: list[str] = []
 
         if llm_response:
             if llm_response.structured:
@@ -175,6 +176,8 @@ class BaseSubAgent(ABC):
                 extra_pending = structured.pop("_pending_confirmations", [])
                 for p in extra_pending:
                     pending_confirmations.append(GatedAction(**p))
+                # Phase H — extract thinking bullets from structured (mock path)
+                thinking = structured.pop("_thinking", [])
                 # Build summary from structured
                 summary = self._build_summary(structured, entities)
             elif llm_response.text:
@@ -184,6 +187,14 @@ class BaseSubAgent(ABC):
         if not visual_hint and structured:
             visual_hint = structured.get("visual_hint")
 
+        # Phase H — fallback thinking trace if none was provided by mock/LLM
+        if not thinking:
+            thinking = [
+                f"Processing {self.name} request",
+                f"Analysed user intent from message",
+                f"Generated structured response",
+            ]
+
         return SubAgentOutput(
             summary=summary,
             structured=structured,
@@ -191,6 +202,7 @@ class BaseSubAgent(ABC):
             pending_confirmations=pending_confirmations,
             tool_calls_made=tool_calls_made,
             partial=False,
+            thinking=thinking,
         )
 
     def _build_summary(self, structured: dict, entities: dict) -> str:

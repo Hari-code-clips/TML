@@ -34,4 +34,9 @@ class DocumentAgentSubAgent(BaseSubAgent):
         return " ".join(parts) if parts else "Documentation process initiated."
 
 
-register_sub_agent("document_agent", DocumentAgentSubAgent())
+register_sub_agent("document_agent", DocumentAgentSubAgent(), metadata={
+    "display_name": "Document Agent",
+    "charter": "Guide document submission, verify completeness, and prepare RTO checklist for delivery.",
+    "lifecycle_stage": "buyer",
+    "icon": "upload_file",
+})

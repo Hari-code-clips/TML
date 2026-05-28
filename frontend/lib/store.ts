@@ -67,6 +67,9 @@ interface ConversationState {
   // The current visual payload (left panel)
   visualPayload: VisualPayload | null;
 
+  // The current visual payload attached to the streaming bubble (H.4)
+  currentBubbleMedia: VisualPayload | null;
+
   // Pending gated action (blocks input until confirmed or cancelled)
   pendingGated: GatedAction | null;
 
@@ -80,6 +83,9 @@ interface ConversationState {
   // Dispatch Theater (G.2) — parallel multi-agent visualization
   dispatchTheater: DispatchTheaterState;
 
+  // Phase H — thinking trace per agent for the current turn
+  currentTurnThinking: Record<string, string[]>;
+
   // --- Actions ---
   setSessionId: (id: string) => void;
   appendUserTurn: (text: string) => void;
@@ -87,6 +93,7 @@ interface ConversationState {
   appendTokenDelta: (text: string) => void;
   finalizeConciergeBubble: () => void;
   setVisualPayload: (payload: VisualPayload) => void;
+  setCurrentBubbleMedia: (payload: VisualPayload | null) => void;
   setPendingGated: (action: GatedAction) => void;
   clearPendingGated: () => void;
   setActiveSubAgents: (agents: string[]) => void;
@@ -100,6 +107,10 @@ interface ConversationState {
   theaterAgentComplete: (name: string) => void;
   theaterAgentFailed: (name: string) => void;
   theaterClear: () => void;
+  // Phase H — thinking trace actions
+  setTurnThinking: (agent: string, bullets: string[]) => void;
+  appendTurnThinkingBullet: (agent: string, bullet: string) => void;
+  clearTurnThinking: () => void;
   reset: () => void;
 }
 
@@ -121,10 +132,12 @@ export const useConversationStore = create<ConversationState>()((set, get) => ({
   currentBubbleText: "",
   activeSubAgents: [],
   visualPayload: null,
+  currentBubbleMedia: null,
   pendingGated: null,
   isStreaming: false,
   suggestedNextActions: [],
   dispatchTheater: EMPTY_THEATER,
+  currentTurnThinking: {},
 
   setSessionId: (id) => set({ sessionId: id }),
 
@@ -173,6 +186,8 @@ export const useConversationStore = create<ConversationState>()((set, get) => ({
   },
 
   setVisualPayload: (payload) => set({ visualPayload: payload }),
+
+  setCurrentBubbleMedia: (payload) => set({ currentBubbleMedia: payload }),
 
   setPendingGated: (action) => set({ pendingGated: action }),
 
@@ -270,6 +285,25 @@ export const useConversationStore = create<ConversationState>()((set, get) => ({
 
   theaterClear: () => set({ dispatchTheater: EMPTY_THEATER }),
 
+  // Phase H — thinking trace actions
+  setTurnThinking: (agent, bullets) =>
+    set((s) => ({
+      currentTurnThinking: { ...s.currentTurnThinking, [agent]: bullets },
+    })),
+
+  appendTurnThinkingBullet: (agent, bullet) =>
+    set((s) => {
+      const existing = s.currentTurnThinking[agent] ?? [];
+      return {
+        currentTurnThinking: {
+          ...s.currentTurnThinking,
+          [agent]: [...existing, bullet],
+        },
+      };
+    }),
+
+  clearTurnThinking: () => set({ currentTurnThinking: {} }),
+
   reset: () =>
     set({
       sessionId: null,
@@ -277,9 +311,11 @@ export const useConversationStore = create<ConversationState>()((set, get) => ({
       currentBubbleText: "",
       activeSubAgents: [],
       visualPayload: null,
+      currentBubbleMedia: null,
       pendingGated: null,
       isStreaming: false,
       suggestedNextActions: [],
       dispatchTheater: EMPTY_THEATER,
+      currentTurnThinking: {},
     }),
 }));

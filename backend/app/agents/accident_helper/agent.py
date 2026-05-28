@@ -35,4 +35,9 @@ class AccidentHelperSubAgent(BaseSubAgent):
         return " ".join(parts)
 
 
-register_sub_agent("accident_helper", AccidentHelperSubAgent())
+register_sub_agent("accident_helper", AccidentHelperSubAgent(), metadata={
+    "display_name": "Accident Helper",
+    "charter": "Guide you through FNOL, tow dispatch, insurance claim, and rental arrangement after an accident.",
+    "lifecycle_stage": "owner",
+    "icon": "car_crash",
+})

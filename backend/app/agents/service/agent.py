@@ -72,4 +72,9 @@ class ServiceSubAgent(BaseSubAgent):
 
 
 # Register singleton at import time
-register_sub_agent("service", ServiceSubAgent())
+register_sub_agent("service", ServiceSubAgent(), metadata={
+    "display_name": "Service",
+    "charter": "Check workshop status, book service appointments, explain your invoice, and schedule next service.",
+    "lifecycle_stage": "owner",
+    "icon": "build",
+})

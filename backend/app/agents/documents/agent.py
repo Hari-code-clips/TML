@@ -43,4 +43,9 @@ class DocumentsSubAgent(BaseSubAgent):
 
 
 # Register singleton at import time
-register_sub_agent("documents", DocumentsSubAgent())
+register_sub_agent("documents", DocumentsSubAgent(), metadata={
+    "display_name": "Documents",
+    "charter": "Fetch and download your RC, insurance certificate, warranty card, and owner manuals.",
+    "lifecycle_stage": "owner",
+    "icon": "description",
+})

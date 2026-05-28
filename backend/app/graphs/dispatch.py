@@ -1,4 +1,9 @@
-"""Parallel dispatch node — runs active sub-agents concurrently with timeouts."""
+"""Parallel dispatch node — runs active sub-agents concurrently with timeouts.
+
+Phase H addition: after each agent completes, thinking bullets are stored in
+the SubAgentOutput. The SSE layer in turns.py emits agent.thinking events
+by reading them from the sub_agent_outputs dict.
+"""
 
 from __future__ import annotations
 

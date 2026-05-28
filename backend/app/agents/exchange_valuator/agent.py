@@ -35,4 +35,9 @@ class ExchangeValuatorSubAgent(BaseSubAgent):
         return "Exchange valuation prepared. Schedule a physical inspection for the final offer."
 
 
-register_sub_agent("exchange_valuator", ExchangeValuatorSubAgent())
+register_sub_agent("exchange_valuator", ExchangeValuatorSubAgent(), metadata={
+    "display_name": "Exchange Valuator",
+    "charter": "Instant OBD-based valuation of your current car, with exchange bonus offers.",
+    "lifecycle_stage": "purchase",
+    "icon": "swap_horiz",
+})

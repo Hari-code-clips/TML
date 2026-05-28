@@ -59,4 +59,9 @@ class FinanceSubAgent(BaseSubAgent):
 
 
 # Register singleton at import time
-register_sub_agent("finance", FinanceSubAgent())
+register_sub_agent("finance", FinanceSubAgent(), metadata={
+    "display_name": "Finance",
+    "charter": "Calculate EMI via Tata Capital, get insurance from Tata AIG, and value your trade-in for exchange.",
+    "lifecycle_stage": "purchase",
+    "icon": "calculate",
+})

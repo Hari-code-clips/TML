@@ -45,4 +45,9 @@ class LifestyleMatchSubAgent(BaseSubAgent):
 
 
 # Register singleton at import time
-register_sub_agent("lifestyle_match", LifestyleMatchSubAgent())
+register_sub_agent("lifestyle_match", LifestyleMatchSubAgent(), metadata={
+    "display_name": "Lifestyle Match",
+    "charter": "Match your lifestyle, family size, and commute to the perfect Tata model via smart quiz.",
+    "lifecycle_stage": "research",
+    "icon": "psychology",
+})

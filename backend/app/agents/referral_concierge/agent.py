@@ -33,4 +33,9 @@ class ReferralConciergeSubAgent(BaseSubAgent):
         return "Referral programme details retrieved."
 
 
-register_sub_agent("referral_concierge", ReferralConciergeSubAgent())
+register_sub_agent("referral_concierge", ReferralConciergeSubAgent(), metadata={
+    "display_name": "Referral Concierge",
+    "charter": "Generate referral links, track conversions, and claim rewards for friends who buy Tata.",
+    "lifecycle_stage": "loyalist",
+    "icon": "share",
+})

@@ -52,4 +52,9 @@ class RoadsideSubAgent(BaseSubAgent):
 
 
 # Register singleton at import time
-register_sub_agent("roadside", RoadsideSubAgent())
+register_sub_agent("roadside", RoadsideSubAgent(), metadata={
+    "display_name": "Roadside",
+    "charter": "Emergency RSA dispatch, tyre burst, breakdown assistance — 24/7 within 30 minutes.",
+    "lifecycle_stage": "owner",
+    "icon": "emergency",
+})
