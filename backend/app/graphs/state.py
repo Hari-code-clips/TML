@@ -26,6 +26,7 @@ class Intent(BaseModel):
         "service_status", "book_service", "explain_invoice",
         "fetch_document", "download_document",
         "roadside_emergency", "rsa_dispatch",
+        "lifestyle_quiz",
         "smalltalk", "out_of_scope",
     ]
     confidence: float
@@ -131,6 +132,7 @@ INTENT_TO_AGENTS: dict[str, list[str]] = {
     "download_document": ["documents"],
     "roadside_emergency": ["roadside"],
     "rsa_dispatch": ["roadside"],
+    "lifestyle_quiz": ["lifestyle_match"],
     "smalltalk": [],
     "out_of_scope": [],
 }

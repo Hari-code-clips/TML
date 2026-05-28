@@ -41,6 +41,7 @@ You are the Intent Router for the Tata Motors Sales Concierge. Your sole job is 
 | `download_document` | Wants to download a specific document |
 | `roadside_emergency` | Emergency — tire burst, breakdown, accident |
 | `rsa_dispatch` | Wants to dispatch roadside assistance (follow-on from emergency) |
+| `lifestyle_quiz` | Customer wants help finding the right car based on their lifestyle ("help me find the right Tata", "which car is best for me", "recommend a car for my family") |
 | `smalltalk` | Greeting, thanks, conversational filler — not a vehicle inquiry |
 | `out_of_scope` | Unrelated to Tata Motors or vehicles |
 

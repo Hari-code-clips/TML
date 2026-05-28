@@ -1,4 +1,7 @@
-"""M4 SSE streaming tests — PROVIDER_USE_MOCKS=true (default). No Postgres needed."""
+"""M4 SSE streaming tests — PROVIDER_USE_MOCKS=true (default). No Postgres needed.
+
+Phase B addition: test_streaming_emits_finance_subagent_for_get_emi_intent
+"""
 
 from __future__ import annotations
 
@@ -13,7 +16,7 @@ os.environ.setdefault("PROVIDER_USE_MOCKS", "true")
 
 # Force registrations before tests
 import app.tools  # noqa: F401
-import app.agents.sales  # noqa: F401
+import app.agents  # noqa: F401  — triggers all agent registrations including Phase B
 
 from app.tools.registry import InMemoryGatedTokenStore, _set_token_store, PostgresGatedTokenStore
 
@@ -365,4 +368,60 @@ async def test_browse_query_has_no_pending_confirmations():
     pending = complete_events[0]["data"].get("pending_confirmations", [])
     assert len(pending) == 0, (
         f"Expected empty pending_confirmations for browse query, got: {pending}"
+    )
+
+
+# ---------------------------------------------------------------------------
+# Test 5 (Phase B): Finance sub-agent starts for get_emi intent
+# ---------------------------------------------------------------------------
+
+
+async def test_streaming_emits_finance_subagent_for_get_emi_intent():
+    """'What's my EMI for Nexon EV?' triggers finance sub-agent in SSE stream."""
+    import uuid
+    from httpx import ASGITransport, AsyncClient
+    from app.main import app
+
+    fake_session_id = str(uuid.uuid4())
+    mock_turns_db = _make_session_mocks(fake_session_id)
+
+    with (
+        patch("app.api.turns.AsyncSessionLocal") as mock_turns_local,
+        patch("app.api.turns.get_or_build_graph") as mock_graph_getter,
+    ):
+        mock_turns_local.return_value = mock_turns_db
+
+        from app.graphs.concierge import build_concierge_graph
+        real_graph = build_concierge_graph(checkpointer=None)
+        mock_graph_getter.return_value = real_graph
+
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            async with client.stream(
+                "POST",
+                f"/api/sessions/{fake_session_id}/turns",
+                json={"text": "What's my EMI for Nexon EV on-road 22 lakhs, 20% down, 7 years?"},
+                headers={"Accept": "text/event-stream"},
+            ) as response:
+                assert response.status_code == 200
+                raw_bytes = await response.aread()
+
+    events = _parse_sse_stream(raw_bytes)
+
+    # Filter subagent.started events — the SSE event payload uses "name" (not "agent")
+    started_events = [e for e in events if e.get("event") == "subagent.started"]
+    started_agents = [e.get("data", {}).get("name") for e in started_events]
+
+    # Finance sub-agent must be started
+    assert "finance" in started_agents, (
+        f"Expected finance sub-agent to start for EMI intent. "
+        f"Got started agents: {started_agents}"
+    )
+
+    # subagent.complete must appear for finance — also uses "name" key
+    complete_events = [e for e in events if e.get("event") == "subagent.complete"]
+    complete_agents = [e.get("data", {}).get("name") for e in complete_events]
+    assert "finance" in complete_agents, (
+        f"Expected finance sub-agent to complete. Got completed: {complete_agents}"
     )

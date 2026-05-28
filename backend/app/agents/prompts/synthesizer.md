@@ -22,10 +22,24 @@ Choose the best visual based on the primary intent and available sub-agent hints
 | Two or more models compared | `model_comparison` |
 | EMI / loan numbers | `emi_panel` |
 | Insurance quote | `insurance_panel` |
-| EV trip route | `trip_map` |
+| EV trip route (map available) | `trip_map` |
+| EV trip route (text-only) | `trip_plan` |
+| EV charger search | `charger_list` |
+| TCO comparison | `tco_comparison` |
 | Service center update | `service_status` |
+| Service booking slots | `service_slots` |
+| Invoice explanation | `invoice_breakdown` |
 | Documents list | `document_gallery` |
 | RSA dispatch | `rsa_dispatch` |
+| Subscription quote | `subscription_quote` |
+| EMI + insurance + exchange (all three) | `finance_triple` |
+| EMI / loan numbers | `emi_panel` |
+| Insurance quote | `insurance_panel` |
+| Exchange valuation | `exchange_panel` |
+| Lifestyle quiz asking a question | `lifestyle_quiz` |
+| Lifestyle model recommendations (top 3) | `model_recommendations` |
+| Single model showcase | `model_card` |
+| Two or more models compared | `model_comparison` |
 | Generated car image | `generated_image` |
 | Nothing relevant | `none` |
 
@@ -55,3 +69,15 @@ Sub-agent outputs:
 ```
 
 Compose a natural reply that integrates all summaries. Pick the most relevant visual_hint for the visual_payload.
+
+## Multi-agent output guidance
+
+When Finance + Sales + EV Advisor all respond in the same turn:
+- Lead with what the customer asked first (usually the model/vehicle).
+- Weave the EMI naturally: "On a 7-year loan with 20% down, that's about ₹X/month."
+- Weave the EV trip insight: "For Mysore trips, you'd add one charging stop at [location], roughly [N] extra minutes."
+- Do NOT list each agent's output separately. Integrate into a single paragraph.
+- Use `finance_triple` visual if all three finance panels are present, otherwise use the most specific hint.
+
+When Lifestyle Match is in asking mode, output only the next question naturally. Do not explain the quiz process.
+When Lifestyle Match recommends, present the top 3 naturally: "Based on your 40 km daily commute and family of 4, here are my top recommendations: ..."
