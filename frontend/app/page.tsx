@@ -40,6 +40,19 @@ export default function LandingPage() {
         >
           How can we help you find your Tata today?
         </div>
+
+        {/* CTA to /concierge */}
+        <a
+          href="/concierge"
+          className={[
+            "inline-block px-unit-lg py-unit-sm rounded",
+            "bg-primary text-on-primary font-body text-body-md font-medium",
+            "transition-opacity duration-200 hover:opacity-90",
+            "focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 outline-none",
+          ].join(" ")}
+        >
+          Start a conversation
+        </a>
       </main>
 
       {/* Bottom utility rail — 64px fixed, placeholder (M4 wires up behavior) */}

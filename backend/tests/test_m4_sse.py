@@ -1,0 +1,236 @@
+"""M4 SSE streaming tests — PROVIDER_USE_MOCKS=true (default). No Postgres needed."""
+
+from __future__ import annotations
+
+import json
+import os
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+
+# Force mocks mode before any app imports
+os.environ.setdefault("PROVIDER_USE_MOCKS", "true")
+
+# Force registrations before tests
+import app.tools  # noqa: F401
+import app.agents.sales  # noqa: F401
+
+from app.tools.registry import InMemoryGatedTokenStore, _set_token_store, PostgresGatedTokenStore
+
+
+# ---------------------------------------------------------------------------
+# Fixtures
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture(autouse=True)
+def use_in_memory_token_store():
+    """Replace Postgres token store with in-memory for all M4 tests."""
+    store = InMemoryGatedTokenStore()
+    _set_token_store(store)
+    yield store
+    _set_token_store(PostgresGatedTokenStore())
+
+
+@pytest.fixture(autouse=True)
+def mock_audit_log():
+    """Replace audit.log everywhere with an AsyncMock."""
+    with (
+        patch("app.tools.registry.audit.log", new_callable=AsyncMock),
+        patch("app.audit.logger.log", new_callable=AsyncMock),
+        patch("app.agents.intent_router.audit.log", new_callable=AsyncMock),
+        patch("app.agents.synthesizer.audit.log", new_callable=AsyncMock),
+        patch("app.graphs.dispatch.audit.log", new_callable=AsyncMock),
+        patch("app.agents.base.audit.log", new_callable=AsyncMock),
+        patch("app.api.sessions.audit.log", new_callable=AsyncMock),
+        patch("app.api.turns.audit.log", new_callable=AsyncMock),
+        patch("app.providers.audit.log", new_callable=AsyncMock),
+    ):
+        yield
+
+
+def _parse_sse_stream(content: bytes) -> list[dict]:
+    """Parse raw SSE bytes into a list of {event, data} dicts."""
+    events = []
+    current_event: dict = {}
+    for line in content.decode("utf-8").splitlines():
+        line = line.strip()
+        if line.startswith("event:"):
+            current_event["event"] = line[len("event:"):].strip()
+        elif line.startswith("data:"):
+            raw = line[len("data:"):].strip()
+            try:
+                current_event["data"] = json.loads(raw)
+            except json.JSONDecodeError:
+                current_event["data"] = raw
+        elif line == "" and current_event:
+            events.append(current_event)
+            current_event = {}
+    if current_event:
+        events.append(current_event)
+    return events
+
+
+def _make_session_mocks(fake_session_id: str):
+    """Return a configured mock DB context for the session lookup in turns endpoint."""
+    import uuid
+
+    mock_session_obj = MagicMock()
+    mock_session_obj.id = fake_session_id
+    mock_session_obj.customer_id = None
+    mock_session_obj.started_at = None
+    mock_session_obj.locale = "en-IN"
+
+    mock_turns_db = AsyncMock()
+    mock_turns_db.__aenter__ = AsyncMock(return_value=mock_turns_db)
+    mock_turns_db.__aexit__ = AsyncMock(return_value=False)
+    mock_turns_db.commit = AsyncMock()
+    mock_turns_db.add = MagicMock()
+
+    mock_turns_result = AsyncMock()
+    mock_turns_result.scalar_one_or_none = MagicMock(return_value=mock_session_obj)
+    mock_turns_db.execute = AsyncMock(return_value=mock_turns_result)
+
+    return mock_turns_db
+
+
+# ---------------------------------------------------------------------------
+# Test 1: Event sequence assertion
+# ---------------------------------------------------------------------------
+
+
+async def test_streaming_emits_event_sequence():
+    """Assert events arrive in the required order: turn.start → intent.extracted
+    → subagent.started → subagent.complete → ≥1 token.delta → visual.payload → turn.complete.
+    """
+    import uuid
+    from httpx import ASGITransport, AsyncClient
+    from app.main import app
+
+    fake_session_id = str(uuid.uuid4())
+    mock_turns_db = _make_session_mocks(fake_session_id)
+
+    with (
+        patch("app.api.turns.AsyncSessionLocal") as mock_turns_local,
+        patch("app.api.turns.get_or_build_graph") as mock_graph_getter,
+    ):
+        mock_turns_local.return_value = mock_turns_db
+
+        from app.graphs.concierge import build_concierge_graph
+        real_graph = build_concierge_graph(checkpointer=None)
+        mock_graph_getter.return_value = real_graph
+
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            # Use streaming to collect the SSE response
+            async with client.stream(
+                "POST",
+                f"/api/sessions/{fake_session_id}/turns",
+                json={"text": "Show me the Nexon EV"},
+                headers={"Accept": "text/event-stream"},
+            ) as response:
+                assert response.status_code == 200
+                raw_bytes = await response.aread()
+
+    events = _parse_sse_stream(raw_bytes)
+    event_types = [e.get("event") for e in events]
+
+    # Assert each required event type is present
+    assert "turn.start" in event_types, f"Missing turn.start. Got: {event_types}"
+    assert "intent.extracted" in event_types, f"Missing intent.extracted. Got: {event_types}"
+    assert "subagent.started" in event_types, f"Missing subagent.started. Got: {event_types}"
+    assert "subagent.complete" in event_types, f"Missing subagent.complete. Got: {event_types}"
+    assert "token.delta" in event_types, f"Missing token.delta. Got: {event_types}"
+    assert "visual.payload" in event_types, f"Missing visual.payload. Got: {event_types}"
+    assert "turn.complete" in event_types, f"Missing turn.complete. Got: {event_types}"
+
+    # Assert ORDER: turn.start is first, turn.complete is last
+    assert event_types[0] == "turn.start", f"Expected turn.start first, got: {event_types[0]}"
+    assert event_types[-1] == "turn.complete", (
+        f"Expected turn.complete last, got: {event_types[-1]}"
+    )
+
+    # Assert ordering: intent.extracted before subagent.started
+    idx_intent = event_types.index("intent.extracted")
+    idx_subagent_started = event_types.index("subagent.started")
+    assert idx_intent < idx_subagent_started, (
+        "intent.extracted must come before subagent.started"
+    )
+
+    # Assert ordering: subagent.complete before token.delta
+    idx_subagent_complete = event_types.index("subagent.complete")
+    idx_token_delta = event_types.index("token.delta")
+    assert idx_subagent_complete < idx_token_delta, (
+        "subagent.complete must come before token.delta"
+    )
+
+    # Assert ordering: token.delta before visual.payload
+    idx_visual = event_types.index("visual.payload")
+    assert idx_token_delta < idx_visual, "token.delta must come before visual.payload"
+
+    # Assert ordering: visual.payload before turn.complete
+    idx_complete = event_types.index("turn.complete")
+    assert idx_visual < idx_complete, "visual.payload must come before turn.complete"
+
+    # Assert at least one token.delta
+    token_deltas = [e for e in events if e.get("event") == "token.delta"]
+    assert len(token_deltas) >= 1, "Expected at least one token.delta event"
+
+
+# ---------------------------------------------------------------------------
+# Test 2: turn.complete contains the model_card visual payload
+# ---------------------------------------------------------------------------
+
+
+async def test_sse_stream_for_nexon_ev_contains_model_card():
+    """Refactored M3 test: consumes SSE stream and finds turn.complete with model_card."""
+    import uuid
+    from httpx import ASGITransport, AsyncClient
+    from app.main import app
+
+    fake_session_id = str(uuid.uuid4())
+    mock_turns_db = _make_session_mocks(fake_session_id)
+
+    with (
+        patch("app.api.turns.AsyncSessionLocal") as mock_turns_local,
+        patch("app.api.turns.get_or_build_graph") as mock_graph_getter,
+    ):
+        mock_turns_local.return_value = mock_turns_db
+
+        from app.graphs.concierge import build_concierge_graph
+        real_graph = build_concierge_graph(checkpointer=None)
+        mock_graph_getter.return_value = real_graph
+
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            async with client.stream(
+                "POST",
+                f"/api/sessions/{fake_session_id}/turns",
+                json={"text": "Show me the Nexon EV"},
+                headers={"Accept": "text/event-stream"},
+            ) as response:
+                assert response.status_code == 200
+                raw_bytes = await response.aread()
+
+    events = _parse_sse_stream(raw_bytes)
+
+    # Find turn.complete
+    complete_events = [e for e in events if e.get("event") == "turn.complete"]
+    assert len(complete_events) == 1, (
+        f"Expected exactly 1 turn.complete event, got {len(complete_events)}"
+    )
+
+    data = complete_events[0]["data"]
+    assert data.get("final_message"), "Expected non-empty final_message in turn.complete"
+
+    vp = data.get("visual_payload")
+    assert vp is not None, f"Expected visual_payload in turn.complete, got None. Data: {data}"
+    assert vp.get("type") == "model_card", f"Expected model_card, got {vp.get('type')}"
+
+    model_data = vp.get("data", {})
+    model_id = model_data.get("model_id", "")
+    assert "nexon" in model_id.lower(), (
+        f"Expected model_id to contain 'nexon', got: {model_id}"
+    )

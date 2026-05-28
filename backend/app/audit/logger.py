@@ -8,7 +8,7 @@ import structlog
 from app.db.models import AuditEvent
 from app.db.session import AsyncSessionLocal
 
-log = structlog.get_logger(__name__)
+_logger = structlog.get_logger(__name__)
 
 
 async def log(  # noqa: A001
@@ -24,7 +24,7 @@ async def log(  # noqa: A001
     latency_ms: int | None = None,
 ) -> None:
     """Write one audit row and a structured log line; uses an isolated session."""
-    log.info(
+    _logger.info(
         "audit",
         event_type=event_type,
         session_id=session_id,

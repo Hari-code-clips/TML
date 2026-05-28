@@ -48,18 +48,13 @@ class BaseSubAgent(ABC):
         from app.providers import call_llm
         from app.tools.registry import execute_tool, GatedPending, ToolContext
 
+        # NOTE: subagent.invoke / subagent.complete audit events are emitted by
+        # the parent dispatch node (app.graphs.dispatch). Don't duplicate them here.
         t0 = time.monotonic()
         session_id = state.get("session_id")
         turn_id = state.get("turn_id")
         entities = state.get("extracted_entities", {})
         user_message = state.get("user_message", "")
-
-        await audit.log(
-            "subagent.invoke",
-            session_id=session_id,
-            turn_id=turn_id,
-            agent=self.name,
-        )
 
         system_prompt = self._load_system_prompt()
         tool_objects = self._get_tool_objects()
@@ -188,15 +183,6 @@ class BaseSubAgent(ABC):
         # visual_hint for sales: check next_action / recommended_models
         if not visual_hint and structured:
             visual_hint = structured.get("visual_hint")
-
-        total_latency = int((time.monotonic() - t0) * 1000)
-        await audit.log(
-            "subagent.complete",
-            session_id=session_id,
-            turn_id=turn_id,
-            agent=self.name,
-            latency_ms=total_latency,
-        )
 
         return SubAgentOutput(
             summary=summary,

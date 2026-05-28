@@ -222,8 +222,13 @@ async def test_synthesizer_composes_reply_with_visual_payload():
 
 
 async def test_full_graph_for_show_me_nexon_ev_returns_model_card_payload():
-    """Full end-to-end through the API + graph without Postgres."""
+    """Full end-to-end through the API + graph without Postgres.
+
+    M4 update: the endpoint now returns SSE. We consume the stream and
+    find the turn.complete event to assert model_card visual_payload.
+    """
     from unittest.mock import AsyncMock, patch, MagicMock
+    import json
     import uuid
 
     from httpx import ASGITransport, AsyncClient
@@ -239,11 +244,25 @@ async def test_full_graph_for_show_me_nexon_ev_returns_model_card_payload():
     mock_session_obj.started_at = None
     mock_session_obj.locale = "en-IN"
 
-    async def mock_db_ctx():
-        db = AsyncMock()
-        db.__aenter__ = AsyncMock(return_value=db)
-        db.__aexit__ = AsyncMock(return_value=False)
-        return db
+    def _parse_sse(content: bytes) -> list[dict]:
+        events = []
+        current: dict = {}
+        for line in content.decode("utf-8").splitlines():
+            line = line.strip()
+            if line.startswith("event:"):
+                current["event"] = line[len("event:"):].strip()
+            elif line.startswith("data:"):
+                raw = line[len("data:"):].strip()
+                try:
+                    current["data"] = json.loads(raw)
+                except json.JSONDecodeError:
+                    current["data"] = raw
+            elif line == "" and current:
+                events.append(current)
+                current = {}
+        if current:
+            events.append(current)
+        return events
 
     with (
         patch("app.api.sessions.AsyncSessionLocal") as mock_session_local,
@@ -287,26 +306,38 @@ async def test_full_graph_for_show_me_nexon_ev_returns_model_card_payload():
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
-            # Submit a turn directly (session already "fetched" via mock)
-            turn_resp = await client.post(
+            # Consume the SSE stream
+            async with client.stream(
+                "POST",
                 f"/api/sessions/{fake_session_id}/turns",
                 json={"text": "Show me the Nexon EV"},
-            )
+                headers={"Accept": "text/event-stream"},
+            ) as response:
+                assert response.status_code == 200, f"Turn failed: {response.status_code}"
+                raw_bytes = await response.aread()
 
-        assert turn_resp.status_code == 200, f"Turn failed: {turn_resp.text}"
-        body = turn_resp.json()
-        assert body.get("final_message"), "Expected non-empty final_message"
+    events = _parse_sse(raw_bytes)
+    event_types = [e.get("event") for e in events]
 
-        vp = body.get("visual_payload")
-        assert vp is not None, f"Expected visual_payload, got None. Body: {body}"
-        assert vp.get("type") == "model_card", f"Expected model_card, got {vp.get('type')}"
+    # Find turn.complete event
+    complete_events = [e for e in events if e.get("event") == "turn.complete"]
+    assert len(complete_events) >= 1, (
+        f"Expected turn.complete event in SSE stream. Got event types: {event_types}"
+    )
 
-        # Check model_id contains nexon
-        data = vp.get("data", {})
-        model_id = data.get("model_id", "")
-        assert "nexon" in model_id.lower(), (
-            f"Expected model_id to contain 'nexon', got: {model_id}"
-        )
+    data = complete_events[0]["data"]
+    assert data.get("final_message"), "Expected non-empty final_message"
+
+    vp = data.get("visual_payload")
+    assert vp is not None, f"Expected visual_payload, got None. Data: {data}"
+    assert vp.get("type") == "model_card", f"Expected model_card, got {vp.get('type')}"
+
+    # Check model_id contains nexon
+    model_data = vp.get("data", {})
+    model_id = model_data.get("model_id", "")
+    assert "nexon" in model_id.lower(), (
+        f"Expected model_id to contain 'nexon', got: {model_id}"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -366,12 +397,15 @@ async def test_full_graph_writes_full_audit_chain(mock_audit_log):
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
-            resp = await client.post(
+            # M4: endpoint now returns SSE — consume the full stream
+            async with client.stream(
+                "POST",
                 f"/api/sessions/{fake_session_id}/turns",
                 json={"text": "Show me the Nexon EV"},
-            )
-
-        assert resp.status_code == 200
+                headers={"Accept": "text/event-stream"},
+            ) as resp:
+                assert resp.status_code == 200
+                await resp.aread()
 
     # Verify expected audit events were fired
     assert "turn.start" in all_audit_calls, f"Missing turn.start. Got: {all_audit_calls}"

@@ -1,18 +1,26 @@
-"""Turn API — submit a turn, run the Concierge graph, return JSON response."""
+"""Turn API — submit a turn and stream SSE events back as the graph progresses."""
 
 from __future__ import annotations
 
+import asyncio
+import json
 import time
 import uuid
+from typing import AsyncGenerator
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy import select
+from sse_starlette.sse import EventSourceResponse
 
 from app.audit import logger as audit
 from app.db.models import Session, Turn
 from app.db.session import AsyncSessionLocal
+import structlog
+
 from app.graphs.concierge import get_or_build_graph
+
+log = structlog.get_logger(__name__)
 
 router = APIRouter(prefix="/sessions", tags=["turns"])
 
@@ -22,35 +30,41 @@ class TurnRequest(BaseModel):
     gated_confirmation_token: str | None = None
 
 
-@router.post("/{session_id}/turns")
-async def submit_turn(session_id: str, payload: TurnRequest) -> dict:
-    """M3 non-streaming turn endpoint.
+def _sse_event(event_type: str, data: dict) -> dict:
+    """Format an SSE event dict for sse-starlette."""
+    return {"event": event_type, "data": json.dumps(data, default=str)}
 
-    Flow:
-    1. Persist user turn row.
-    2. Build ConciergeState with session context.
-    3. audit.log('turn.start').
-    4. Run the LangGraph graph (awaits full result).
-    5. Persist concierge turn row.
-    6. Return structured JSON response.
+
+async def _stream_turn(
+    session_id: str,
+    payload: TurnRequest,
+    request: Request,
+) -> AsyncGenerator[dict, None]:
+    """Generator that yields SSE events as the graph progresses.
+
+    Event sequence (per ARCHITECTURE.md §8.1):
+        turn.start → intent.extracted → subagent.started → subagent.complete
+        → token.delta (chunked) → visual.payload → [gated.surfaced] → turn.complete
     """
     from app.graphs.state import ConciergeState
 
-    # -------------------------------------------------------------------
+    # ------------------------------------------------------------------
     # Fetch session
-    # -------------------------------------------------------------------
+    # ------------------------------------------------------------------
     async with AsyncSessionLocal() as db:
-        result = await db.execute(
-            select(Session).where(Session.id == session_id)
-        )
+        result = await db.execute(select(Session).where(Session.id == session_id))
         session = result.scalar_one_or_none()
 
     if session is None:
-        raise HTTPException(status_code=404, detail="Session not found")
+        # Yield a JSON error event then stop — HTTP 404 can't be sent mid-stream
+        yield _sse_event(
+            "error", {"message": "Session not found", "code": 404}
+        )
+        return
 
-    # -------------------------------------------------------------------
+    # ------------------------------------------------------------------
     # Persist user turn
-    # -------------------------------------------------------------------
+    # ------------------------------------------------------------------
     turn_id = str(uuid.uuid4())
     t_global = time.monotonic()
 
@@ -71,9 +85,14 @@ async def submit_turn(session_id: str, payload: TurnRequest) -> dict:
         payload={"text_len": len(payload.text)},
     )
 
-    # -------------------------------------------------------------------
+    # ------------------------------------------------------------------
+    # Event 1: turn.start
+    # ------------------------------------------------------------------
+    yield _sse_event("turn.start", {"turn_id": turn_id})
+
+    # ------------------------------------------------------------------
     # Build initial ConciergeState
-    # -------------------------------------------------------------------
+    # ------------------------------------------------------------------
     initial_state: ConciergeState = {
         "session_id": session_id,
         "customer_id": session.customer_id,
@@ -84,36 +103,140 @@ async def submit_turn(session_id: str, payload: TurnRequest) -> dict:
     }
 
     if payload.gated_confirmation_token:
-        # Pass through for tool re-execution in subsequent turns
         initial_state["extracted_entities"] = {
             "gated_confirmation_token": payload.gated_confirmation_token,
         }
 
-    # -------------------------------------------------------------------
-    # Run LangGraph
-    # -------------------------------------------------------------------
+    # ------------------------------------------------------------------
+    # Run LangGraph via astream and emit SSE events per node
+    # ------------------------------------------------------------------
     graph = await get_or_build_graph()
-
     config = {"configurable": {"thread_id": session_id}}
-    final_state = await graph.ainvoke(initial_state, config=config)
 
-    # -------------------------------------------------------------------
-    # Extract results
-    # -------------------------------------------------------------------
-    final_message: str = final_state.get("final_message", "")
-    visual_payload: dict | None = final_state.get("visual_payload")
-    pending_confirmations: list[dict] = final_state.get("pending_confirmations", [])
-    extracted_intents: list[dict] = final_state.get("extracted_intents", [])
-    active_sub_agents: list[str] = final_state.get("active_sub_agents", [])
-    provider_used: str = final_state.get("provider_used", "mock")
-    latency_ms_map: dict = final_state.get("latency_ms", {})
+    # Track state accumulation across node updates
+    accumulated_state: dict = dict(initial_state)
 
-    total_latency_ms = int((time.monotonic() - t_global) * 1000)
+    try:
+        # astream with stream_mode="updates" yields {node_name: node_output} dicts
+        async for chunk in graph.astream(
+            initial_state, config=config, stream_mode="updates"
+        ):
+            # Check for client disconnect
+            if await request.is_disconnected():
+                log.warning(
+                    "sse_client_disconnected",
+                    session_id=session_id,
+                    turn_id=turn_id,
+                )
+                return
 
-    # -------------------------------------------------------------------
+            # chunk is a dict mapping node_name -> node_output
+            for node_name, node_output in chunk.items():
+                # Merge node output into accumulated state
+                accumulated_state.update(node_output)
+
+                if node_name == "intent_router":
+                    intents = node_output.get("extracted_intents", [])
+                    entities = node_output.get("extracted_entities", {})
+                    active_agents = node_output.get("active_sub_agents", [])
+
+                    yield _sse_event(
+                        "intent.extracted",
+                        {
+                            "intents": intents,
+                            "entities": entities,
+                            "active_sub_agents": active_agents,
+                        },
+                    )
+
+                    # Emit subagent.started for each active sub-agent
+                    for agent_name in active_agents:
+                        yield _sse_event("subagent.started", {"name": agent_name})
+
+                elif node_name == "dispatch":
+                    sub_agent_outputs: dict = node_output.get("sub_agent_outputs", {})
+                    for agent_name, output in sub_agent_outputs.items():
+                        yield _sse_event(
+                            "subagent.complete",
+                            {
+                                "name": agent_name,
+                                "output": {
+                                    "summary": output.get("summary", ""),
+                                    "structured": output.get("structured", {}),
+                                    "visual_hint": output.get("visual_hint"),
+                                    "pending_confirmations": output.get(
+                                        "pending_confirmations", []
+                                    ),
+                                },
+                            },
+                        )
+
+                elif node_name == "synthesizer":
+                    # Synthesizer node is done — we'll emit tokens + visual below
+                    pass
+
+    except Exception as exc:
+        log.error(
+            "sse_graph_error",
+            error=str(exc),
+            session_id=session_id,
+            turn_id=turn_id,
+        )
+        yield _sse_event("error", {"message": str(exc), "code": 500})
+        return
+
+    # ------------------------------------------------------------------
+    # Extract final results from accumulated state
+    # ------------------------------------------------------------------
+    final_message: str = accumulated_state.get("final_message", "")
+    visual_payload: dict | None = accumulated_state.get("visual_payload")
+    pending_confirmations: list[dict] = accumulated_state.get(
+        "pending_confirmations", []
+    )
+    provider_used: str = accumulated_state.get("provider_used", "mock")
+    latency_ms_map: dict = accumulated_state.get("latency_ms", {})
+
+    # ------------------------------------------------------------------
+    # Stream token.delta events (chunk the final message)
+    # ------------------------------------------------------------------
+    if final_message:
+        words = final_message.split()
+        chunk_size = 3  # 2-4 words per chunk, use 3
+        for i in range(0, len(words), chunk_size):
+            if await request.is_disconnected():
+                return
+            chunk = " ".join(words[i : i + chunk_size])
+            # Add trailing space except on the last chunk
+            if i + chunk_size < len(words):
+                chunk += " "
+            yield _sse_event("token.delta", {"text": chunk})
+            await asyncio.sleep(0.02)
+
+    # ------------------------------------------------------------------
+    # visual.payload event
+    # ------------------------------------------------------------------
+    if visual_payload:
+        if await request.is_disconnected():
+            return
+        yield _sse_event("visual.payload", visual_payload)
+
+    # ------------------------------------------------------------------
+    # gated.surfaced event (if any pending confirmations)
+    # ------------------------------------------------------------------
+    for confirmation in pending_confirmations:
+        if await request.is_disconnected():
+            return
+        if isinstance(confirmation, dict):
+            yield _sse_event("gated.surfaced", confirmation)
+        else:
+            yield _sse_event("gated.surfaced", confirmation.model_dump())
+
+    # ------------------------------------------------------------------
     # Persist concierge turn
-    # -------------------------------------------------------------------
+    # ------------------------------------------------------------------
+    total_latency_ms = int((time.monotonic() - t_global) * 1000)
     concierge_turn_id = str(uuid.uuid4())
+
     async with AsyncSessionLocal() as db:
         concierge_turn = Turn(
             id=concierge_turn_id,
@@ -127,13 +250,34 @@ async def submit_turn(session_id: str, payload: TurnRequest) -> dict:
         db.add(concierge_turn)
         await db.commit()
 
-    return {
-        "turn_id": concierge_turn_id,
-        "final_message": final_message,
-        "visual_payload": visual_payload,
-        "pending_confirmations": pending_confirmations,
-        "extracted_intents": extracted_intents,
-        "active_sub_agents": active_sub_agents,
-        "provider_used": provider_used,
-        "latency_ms": total_latency_ms,
-    }
+    # ------------------------------------------------------------------
+    # turn.complete event
+    # ------------------------------------------------------------------
+    yield _sse_event(
+        "turn.complete",
+        {
+            "turn_id": concierge_turn_id,
+            "final_message": final_message,
+            "visual_payload": visual_payload,
+            "provider_used": provider_used,
+            "latency_ms": {**latency_ms_map, "total": total_latency_ms},
+            "pending_confirmations": pending_confirmations,
+        },
+    )
+
+
+@router.post("/{session_id}/turns")
+async def submit_turn(
+    session_id: str, payload: TurnRequest, request: Request
+) -> EventSourceResponse:
+    """M4 SSE streaming turn endpoint.
+
+    Returns Server-Sent Events streaming the events in ARCHITECTURE.md §8.1.
+    """
+    return EventSourceResponse(
+        _stream_turn(session_id, payload, request),
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )

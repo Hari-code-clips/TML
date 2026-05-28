@@ -143,14 +143,17 @@ def upgrade() -> None:
     )
 
     # audit_events
+    # BigInteger PK backed by an IDENTITY column. The legacy Sequence pattern
+    # creates the sequence but does NOT set the column default under SQLAlchemy
+    # 2.0 / asyncpg; Identity does both atomically.
     op.create_table(
         "audit_events",
         sa.Column(
             "id",
             sa.BigInteger(),
-            sa.Sequence("audit_events_id_seq"),
+            sa.Identity(always=False, start=1, increment=1),
             primary_key=True,
-            autoincrement=True,
+            nullable=False,
         ),
         sa.Column("session_id", postgresql.UUID(as_uuid=False), nullable=True),
         sa.Column("turn_id", postgresql.UUID(as_uuid=False), nullable=True),
