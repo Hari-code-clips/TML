@@ -62,6 +62,12 @@ export interface GatedAction {
   expires_in_seconds: number;
 }
 
+export interface NextAction {
+  label: string;
+  hint_text: string;
+  target_intent: string | null;
+}
+
 export interface Turn {
   id: string;
   role: "user" | "concierge";

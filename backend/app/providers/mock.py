@@ -369,6 +369,101 @@ async def _mock_sales_structured(state: dict, entities: dict) -> dict:
 # Mock SynthesizerOutput
 # ---------------------------------------------------------------------------
 
+# Default next-action chips per visual_hint — used by the mock synthesizer
+# so keyless dev mirrors the production cross-sell behaviour.
+_DEFAULT_NEXT_ACTIONS: dict[str, list[dict]] = {
+    "model_card": [
+        {"label": "Calculate my EMI", "hint_text": "What's my EMI on this model?", "target_intent": "get_emi"},
+        {"label": "Insurance options", "hint_text": "Show me insurance options", "target_intent": "get_insurance"},
+        {"label": "Book a test drive", "hint_text": "I'd like to book a test drive", "target_intent": "book_test_drive"},
+    ],
+    "emi_panel": [
+        {"label": "Add insurance quote", "hint_text": "Get me a Tata AIG insurance quote", "target_intent": "get_insurance"},
+        {"label": "Exchange my car", "hint_text": "What's my current car worth?", "target_intent": "exchange_car"},
+        {"label": "Reserve this vehicle", "hint_text": "I want to reserve this vehicle", "target_intent": "reserve_vehicle"},
+    ],
+    "insurance_panel": [
+        {"label": "Compare add-ons", "hint_text": "Tell me about the add-ons", "target_intent": "get_insurance"},
+        {"label": "Calculate my EMI", "hint_text": "What's my EMI?", "target_intent": "get_emi"},
+        {"label": "Book a test drive", "hint_text": "Book me a test drive", "target_intent": "book_test_drive"},
+    ],
+    "exchange_panel": [
+        {"label": "EMI on new vehicle", "hint_text": "What's my EMI on the new vehicle?", "target_intent": "get_emi"},
+        {"label": "Insurance options", "hint_text": "Show me insurance options", "target_intent": "get_insurance"},
+        {"label": "Reserve this vehicle", "hint_text": "I want to reserve this vehicle", "target_intent": "reserve_vehicle"},
+    ],
+    "trip_map": [
+        {"label": "Reserve charger", "hint_text": "Reserve a fast charger at my stop", "target_intent": "find_charger"},
+        {"label": "Compare with petrol", "hint_text": "How does this compare to petrol?", "target_intent": "ev_range_check"},
+        {"label": "Book a test drive", "hint_text": "Book me a test drive", "target_intent": "book_test_drive"},
+    ],
+    "trip_plan": [
+        {"label": "Find chargers nearby", "hint_text": "Where are the chargers near me?", "target_intent": "find_charger"},
+        {"label": "Compare with petrol", "hint_text": "How does this compare to petrol?", "target_intent": "ev_range_check"},
+        {"label": "Plan another trip", "hint_text": "Plan another trip", "target_intent": "ev_trip_plan"},
+    ],
+    "service_status": [
+        {"label": "Approve the bill", "hint_text": "I want to approve the bill", "target_intent": "book_service"},
+        {"label": "Request a loaner", "hint_text": "Can I get a loaner vehicle?", "target_intent": "request_loaner"},
+        {"label": "Schedule next service", "hint_text": "Schedule my next service", "target_intent": "book_service"},
+    ],
+    "subscription_quote": [
+        {"label": "Compare tenures", "hint_text": "Compare 18 / 24 / 36 month tenures", "target_intent": "subscription_quote"},
+        {"label": "Book now", "hint_text": "I want to book this subscription", "target_intent": "draft_subscription"},
+        {"label": "See ownership instead", "hint_text": "What about ownership instead of subscription?", "target_intent": "get_emi"},
+    ],
+    "rsa_dispatch": [
+        {"label": "Track technician", "hint_text": "Where is my technician right now?", "target_intent": "rsa_dispatch"},
+        {"label": "Call helpline", "hint_text": "Connect me to the Tata helpline", "target_intent": "roadside_emergency"},
+        {"label": "Report another issue", "hint_text": "I have another issue to report", "target_intent": "roadside_emergency"},
+    ],
+    "document_gallery": [
+        {"label": "Renew insurance", "hint_text": "Help me renew my insurance", "target_intent": "get_insurance"},
+        {"label": "Check warranty", "hint_text": "What's my warranty status?", "target_intent": "check_warranty"},
+        {"label": "Download manual", "hint_text": "Download my owner's manual", "target_intent": "download_document"},
+    ],
+    "lifestyle_quiz": [
+        {"label": "Skip — show top picks", "hint_text": "Just show me your top picks", "target_intent": "browse_models"},
+    ],
+    "model_recommendations": [
+        {"label": "Compare top two", "hint_text": "Compare the top two for me", "target_intent": "compare_models"},
+        {"label": "Calculate EMI", "hint_text": "What's the EMI on the top pick?", "target_intent": "get_emi"},
+        {"label": "Book test drive", "hint_text": "Book me a test drive on the top pick", "target_intent": "book_test_drive"},
+    ],
+    "model_comparison": [
+        {"label": "Calculate EMI", "hint_text": "What's my EMI on these?", "target_intent": "get_emi"},
+        {"label": "Book test drive", "hint_text": "Book a test drive", "target_intent": "book_test_drive"},
+        {"label": "See subscription", "hint_text": "Show me the subscription option", "target_intent": "subscription_quote"},
+    ],
+    "generated_image": [
+        {"label": "Regenerate", "hint_text": "Regenerate the image", "target_intent": "generate_family_visual"},
+        {"label": "Different scene", "hint_text": "Try a different scene", "target_intent": "generate_family_visual"},
+        {"label": "Book test drive", "hint_text": "Book me a test drive in this model", "target_intent": "book_test_drive"},
+    ],
+}
+
+_FALLBACK_NEXT_ACTIONS: list[dict] = [
+    {"label": "Browse models", "hint_text": "Show me Tata Motors models", "target_intent": "browse_models"},
+    {"label": "EMI calculator", "hint_text": "Calculate EMI for a Nexon EV", "target_intent": "get_emi"},
+    {"label": "Subscription plans", "hint_text": "Show me subscription plans", "target_intent": "subscription_quote"},
+]
+
+
+def _pick_next_actions(sub_agent_outputs: dict) -> list[dict]:
+    """Pick 2-3 chip suggestions based on the primary sub-agent's visual_hint.
+
+    Mirrors what the real synthesizer would produce when the LLM follows
+    the prompt — so the keyless dev / test path has the same UX.
+    """
+    for output in sub_agent_outputs.values():
+        if not output:
+            continue
+        hint = output.get("visual_hint")
+        if hint and hint in _DEFAULT_NEXT_ACTIONS:
+            return _DEFAULT_NEXT_ACTIONS[hint]
+    return _FALLBACK_NEXT_ACTIONS
+
+
 def _mock_synthesizer_output(user_message: str, sub_agent_outputs: dict) -> dict:
     """Compose a reply from sub-agent outputs.
 
@@ -401,6 +496,7 @@ def _mock_synthesizer_output(user_message: str, sub_agent_outputs: dict) -> dict
     return {
         "final_message": final_message,
         "visual_payload": None,
+        "suggested_next_actions": _pick_next_actions(sub_agent_outputs),
     }
 
 

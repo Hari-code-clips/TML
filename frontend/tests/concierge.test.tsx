@@ -450,3 +450,57 @@ describe("VisualPayloadRenderer", () => {
     expect(screen.getByText(/unknown_future_type/i)).toBeInTheDocument();
   });
 });
+
+// ---------------------------------------------------------------------------
+// 5. NextActionChips tests
+// ---------------------------------------------------------------------------
+
+import NextActionChips from "@/components/concierge/NextActionChips";
+
+describe("NextActionChips", () => {
+  it("renders one chip per action", () => {
+    render(
+      <NextActionChips
+        actions={[
+          { label: "Calculate my EMI", hint_text: "What's my EMI?", target_intent: "get_emi" },
+          { label: "Add insurance", hint_text: "Get me insurance", target_intent: "get_insurance" },
+        ]}
+        onPick={vi.fn()}
+      />,
+    );
+    const chips = screen.getAllByTestId("next-action-chip");
+    expect(chips).toHaveLength(2);
+    expect(chips[0].textContent).toContain("Calculate my EMI");
+    expect(chips[1].textContent).toContain("Add insurance");
+  });
+
+  it("calls onPick with the hint_text when tapped", () => {
+    const onPick = vi.fn();
+    render(
+      <NextActionChips
+        actions={[{ label: "Book test drive", hint_text: "I'd like to book a test drive", target_intent: "book_test_drive" }]}
+        onPick={onPick}
+      />,
+    );
+    fireEvent.click(screen.getByTestId("next-action-chip"));
+    expect(onPick).toHaveBeenCalledWith("I'd like to book a test drive");
+  });
+
+  it("renders nothing when actions list is empty", () => {
+    const { container } = render(<NextActionChips actions={[]} onPick={vi.fn()} />);
+    expect(container.firstChild).toBeNull();
+  });
+
+  it("does not fire onPick when disabled", () => {
+    const onPick = vi.fn();
+    render(
+      <NextActionChips
+        actions={[{ label: "X", hint_text: "X", target_intent: null }]}
+        onPick={onPick}
+        disabled
+      />,
+    );
+    fireEvent.click(screen.getByTestId("next-action-chip"));
+    expect(onPick).not.toHaveBeenCalled();
+  });
+});

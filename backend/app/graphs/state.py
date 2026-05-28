@@ -88,6 +88,20 @@ class ToolCall(BaseModel):
     reversibility: str
 
 
+class NextAction(BaseModel):
+    """A suggested next step the customer can take.
+
+    Rendered in the UI as a tappable chip below the chat input. The label is
+    short ("Calculate my EMI", "Book a test drive", "See insurance options"),
+    the hint_text is what gets sent as the user's next turn if they tap it,
+    and target_intent is a soft routing hint for the Concierge.
+    """
+
+    label: str
+    hint_text: str
+    target_intent: str | None = None
+
+
 class SubAgentOutput(BaseModel):
     summary: str
     structured: dict
@@ -95,6 +109,9 @@ class SubAgentOutput(BaseModel):
     pending_confirmations: list[GatedAction] = []
     tool_calls_made: list[ToolCall] = []
     partial: bool = False
+    # Sub-agents can propose contextual cross-sell actions; the synthesizer
+    # picks the best 2-3 across all sub-agents for the final response.
+    suggested_next_actions: list[NextAction] = []
 
 
 class VisualPayload(BaseModel):
@@ -106,6 +123,8 @@ class VisualPayload(BaseModel):
 class SynthesizerOutput(BaseModel):
     final_message: str
     visual_payload: VisualPayload | None = None
+    # The 2-3 best chips to surface in the chat input.
+    suggested_next_actions: list[NextAction] = []
 
 
 # ---------------------------------------------------------------------------
@@ -137,6 +156,7 @@ class ConciergeState(TypedDict, total=False):
     final_message: str
     visual_payload: dict | None
     pending_confirmations: list[dict]
+    suggested_next_actions: list[dict]   # serialized NextAction[]
 
     # Meta
     provider_used: str

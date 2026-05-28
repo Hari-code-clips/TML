@@ -23,6 +23,8 @@ export function useTurnStream(sessionId: string | null) {
     setPendingGated,
     setActiveSubAgents,
     setIsStreaming,
+    setSuggestedNextActions,
+    clearSuggestedNextActions,
     isStreaming,
   } = useConversationStore();
 
@@ -35,6 +37,8 @@ export function useTurnStream(sessionId: string | null) {
 
       // 2. Open a streaming concierge bubble
       appendConciergeBubble();
+      // 3. Clear stale chip suggestions; new ones arrive on turn.complete
+      clearSuggestedNextActions();
 
       try {
         const stream = streamTurn(sessionId, text, {
@@ -88,6 +92,10 @@ export function useTurnStream(sessionId: string | null) {
               // Persist visual payload from turn.complete if visual.payload event missed
               if (event.data.visual_payload) {
                 setVisualPayload(event.data.visual_payload as VisualPayload);
+              }
+              // Surface cross-sell chip suggestions
+              if (event.data.suggested_next_actions?.length) {
+                setSuggestedNextActions(event.data.suggested_next_actions);
               }
               break;
 

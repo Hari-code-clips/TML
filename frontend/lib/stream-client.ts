@@ -10,7 +10,7 @@
  *   \n
  */
 
-import type { GatedAction, SubAgentOutput, VisualPayload } from "./types";
+import type { GatedAction, NextAction, SubAgentOutput, VisualPayload } from "./types";
 
 const BACKEND_URL =
   process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:8000";
@@ -47,6 +47,7 @@ export type StreamEvent =
         provider_used: string;
         latency_ms: Record<string, number>;
         pending_confirmations: GatedAction[];
+        suggested_next_actions?: NextAction[];
       };
     }
   | { type: "error"; data: { message: string; code: number } };

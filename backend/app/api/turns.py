@@ -201,6 +201,9 @@ async def _stream_turn(
     pending_confirmations: list[dict] = accumulated_state.get(
         "pending_confirmations", []
     )
+    suggested_next_actions: list[dict] = accumulated_state.get(
+        "suggested_next_actions", []
+    )
     provider_used: str = accumulated_state.get("provider_used", "mock")
     latency_ms_map: dict = accumulated_state.get("latency_ms", {})
 
@@ -270,6 +273,7 @@ async def _stream_turn(
             "provider_used": provider_used,
             "latency_ms": {**latency_ms_map, "total": total_latency_ms},
             "pending_confirmations": pending_confirmations,
+            "suggested_next_actions": suggested_next_actions,
         },
     )
 

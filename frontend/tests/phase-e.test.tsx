@@ -45,11 +45,14 @@ vi.mock("@/lib/store", () => ({
     pendingGated: null,
     isStreaming: false,
     activeSubAgents: [],
+    suggestedNextActions: [],
     clearPendingGated: vi.fn(),
     setVisualPayload: vi.fn(),
     setPendingGated: vi.fn(),
     setActiveSubAgents: vi.fn(),
     setIsStreaming: vi.fn(),
+    setSuggestedNextActions: vi.fn(),
+    clearSuggestedNextActions: vi.fn(),
   }),
 }));
 

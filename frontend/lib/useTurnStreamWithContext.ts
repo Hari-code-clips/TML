@@ -26,6 +26,8 @@ export function useTurnStreamWithContext(
     setPendingGated,
     setActiveSubAgents,
     setIsStreaming,
+    setSuggestedNextActions,
+    clearSuggestedNextActions,
     isStreaming,
   } = useConversationStore();
 
@@ -35,6 +37,8 @@ export function useTurnStreamWithContext(
 
       appendUserTurn(text);
       appendConciergeBubble();
+      // Clear chips at the start of each turn so they don't feel stale
+      clearSuggestedNextActions();
 
       try {
         const stream = streamTurnWithContext(sessionId, text, currentTab, {
@@ -77,6 +81,9 @@ export function useTurnStreamWithContext(
               }
               if (event.data.visual_payload) {
                 setVisualPayload(event.data.visual_payload as VisualPayload);
+              }
+              if (event.data.suggested_next_actions?.length) {
+                setSuggestedNextActions(event.data.suggested_next_actions);
               }
               break;
 

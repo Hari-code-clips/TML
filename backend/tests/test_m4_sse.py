@@ -425,3 +425,53 @@ async def test_streaming_emits_finance_subagent_for_get_emi_intent():
     assert "finance" in complete_agents, (
         f"Expected finance sub-agent to complete. Got completed: {complete_agents}"
     )
+
+
+# ---------------------------------------------------------------------------
+# Test: turn.complete carries suggested_next_actions (cross-sell chips)
+# ---------------------------------------------------------------------------
+
+
+async def test_turn_complete_carries_suggested_next_actions():
+    """Browse a model -> turn.complete should include 2-3 next-action chips."""
+    import uuid
+    from httpx import ASGITransport, AsyncClient
+    from app.main import app
+
+    fake_session_id = str(uuid.uuid4())
+    mock_turns_db = _make_session_mocks(fake_session_id)
+
+    with (
+        patch("app.api.turns.AsyncSessionLocal") as mock_turns_local,
+        patch("app.api.turns.get_or_build_graph") as mock_graph_getter,
+    ):
+        mock_turns_local.return_value = mock_turns_db
+
+        from app.graphs.concierge import build_concierge_graph
+        real_graph = build_concierge_graph(checkpointer=None)
+        mock_graph_getter.return_value = real_graph
+
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            async with client.stream(
+                "POST",
+                f"/api/sessions/{fake_session_id}/turns",
+                json={"text": "Show me the Curvv EV"},
+                headers={"Accept": "text/event-stream"},
+            ) as response:
+                assert response.status_code == 200
+                raw_bytes = await response.aread()
+
+    events = _parse_sse_stream(raw_bytes)
+    complete = [e for e in events if e.get("event") == "turn.complete"]
+    assert len(complete) == 1
+
+    actions = complete[0]["data"].get("suggested_next_actions") or []
+    assert len(actions) >= 1, (
+        f"Expected at least one suggested_next_action chip; got {actions}"
+    )
+    # Each chip must have label + hint_text
+    for action in actions:
+        assert action.get("label"), f"Chip missing label: {action}"
+        assert action.get("hint_text"), f"Chip missing hint_text: {action}"

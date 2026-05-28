@@ -4,7 +4,7 @@
  */
 
 import { create } from "zustand";
-import type { GatedAction, VisualPayload } from "./types";
+import type { GatedAction, NextAction, VisualPayload } from "./types";
 
 // ---------------------------------------------------------------------------
 // Transcript entry
@@ -43,6 +43,10 @@ interface ConversationState {
   // Whether a turn is currently streaming
   isStreaming: boolean;
 
+  // 2-3 cross-sell suggestions surfaced by the synthesizer for THIS turn.
+  // Cleared at the start of every new turn so chips never feel stale.
+  suggestedNextActions: NextAction[];
+
   // --- Actions ---
   setSessionId: (id: string) => void;
   appendUserTurn: (text: string) => void;
@@ -54,6 +58,8 @@ interface ConversationState {
   clearPendingGated: () => void;
   setActiveSubAgents: (agents: string[]) => void;
   setIsStreaming: (value: boolean) => void;
+  setSuggestedNextActions: (actions: NextAction[]) => void;
+  clearSuggestedNextActions: () => void;
   reset: () => void;
 }
 
@@ -75,6 +81,7 @@ export const useConversationStore = create<ConversationState>()((set, get) => ({
   visualPayload: null,
   pendingGated: null,
   isStreaming: false,
+  suggestedNextActions: [],
 
   setSessionId: (id) => set({ sessionId: id }),
 
@@ -132,6 +139,9 @@ export const useConversationStore = create<ConversationState>()((set, get) => ({
 
   setIsStreaming: (value) => set({ isStreaming: value }),
 
+  setSuggestedNextActions: (actions) => set({ suggestedNextActions: actions }),
+  clearSuggestedNextActions: () => set({ suggestedNextActions: [] }),
+
   reset: () =>
     set({
       sessionId: null,
@@ -141,5 +151,6 @@ export const useConversationStore = create<ConversationState>()((set, get) => ({
       visualPayload: null,
       pendingGated: null,
       isStreaming: false,
+      suggestedNextActions: [],
     }),
 }));

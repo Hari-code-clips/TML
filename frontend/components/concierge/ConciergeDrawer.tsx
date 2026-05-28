@@ -17,6 +17,7 @@ import TypingIndicator from "./TypingIndicator";
 import ChatInput from "./ChatInput";
 import GatedActionPrompt from "./GatedActionPrompt";
 import VoiceButton from "./VoiceButton";
+import NextActionChips from "./NextActionChips";
 import { cn } from "@/lib/cn";
 import { createSession } from "@/lib/api";
 import { useConversationStore } from "@/lib/store";
@@ -66,6 +67,7 @@ export default function ConciergeDrawer({ currentTab }: ConciergeDrawerProps) {
     pendingGated,
     isStreaming,
     activeSubAgents,
+    suggestedNextActions,
   } = useConversationStore();
 
   const { send } = useTurnStreamWithContext(sessionId, currentTab);
@@ -304,6 +306,17 @@ export default function ConciergeDrawer({ currentTab }: ConciergeDrawerProps) {
             action={pendingGated}
             sessionId={sessionId}
             onConfirmed={handleGatedConfirmed}
+          />
+        </div>
+      )}
+
+      {/* Next-action chip row (cross-sell suggestions) */}
+      {suggestedNextActions.length > 0 && !pendingGated && (
+        <div className="px-unit-md pb-unit-xs">
+          <NextActionChips
+            actions={suggestedNextActions}
+            onPick={handleSend}
+            disabled={isStreaming}
           />
         </div>
       )}

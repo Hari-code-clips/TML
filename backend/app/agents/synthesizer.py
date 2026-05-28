@@ -280,6 +280,21 @@ async def run_synthesizer(state: ConciergeState) -> dict:
     # Pick + enrich visual payload (async — pulls canonical model data from DB)
     visual_payload = await _pick_visual_payload(state, structured)
 
+    # Pull cross-sell chip suggestions. LLM-supplied values win; if the LLM
+    # didn't fill them in (sparse Gemini output), aggregate per-sub-agent
+    # suggestions, then fall back to the mock provider's heuristic table.
+    suggested_next_actions: list[dict] = []
+    llm_actions = structured.get("suggested_next_actions") or []
+    if isinstance(llm_actions, list):
+        for action in llm_actions:
+            if isinstance(action, dict) and action.get("label"):
+                suggested_next_actions.append(action)
+    if not suggested_next_actions:
+        from app.providers.mock import _pick_next_actions  # safe — pure helper
+        suggested_next_actions = _pick_next_actions(state.get("sub_agent_outputs", {}))
+    # Cap at 3 chips
+    suggested_next_actions = suggested_next_actions[:3]
+
     latency_ms = int((time.monotonic() - t0) * 1000)
     total_latency = sum(
         v for v in (state.get("latency_ms") or {}).values()
@@ -338,6 +353,7 @@ async def run_synthesizer(state: ConciergeState) -> dict:
         "final_message": final_message,
         "visual_payload": visual_payload,
         "pending_confirmations": all_pending,
+        "suggested_next_actions": suggested_next_actions,
         "latency_ms": {**state.get("latency_ms", {}), "synthesizer": latency_ms},
         "provider_used": llm_response.provider_used,
     }
