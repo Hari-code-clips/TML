@@ -24,6 +24,25 @@ import LifestyleQuiz from "./LifestyleQuiz";
 import ModelRecommendationGrid from "./ModelRecommendationGrid";
 import VisualPayloadPlaceholder from "./VisualPayloadPlaceholder";
 
+// Phase D visual components
+import VisualizerResult from "./VisualizerResult";
+import TestDriveRoute from "./TestDriveRoute";
+import ExchangePhotoFlow from "./ExchangePhotoFlow";
+import DocumentOnboarding from "./DocumentOnboarding";
+import DeliveryTimeline from "./DeliveryTimeline";
+import FirstDriveFeedback from "./FirstDriveFeedback";
+import AppPairingSteps from "./AppPairingSteps";
+import HomeChargerInstall from "./HomeChargerInstall";
+import RecallNotice from "./RecallNotice";
+import LoanerCard from "./LoanerCard";
+import AccidentFnol from "./AccidentFnol";
+import WarrantyStatus from "./WarrantyStatus";
+import UpgradeOffer from "./UpgradeOffer";
+import LoyaltyCard from "./LoyaltyCard";
+import ReferralLink from "./ReferralLink";
+import LifecycleMilestone from "./LifecycleMilestone";
+import CarbonCoach from "./CarbonCoach";
+
 type VisualComponent = React.FC<{ data: Record<string, unknown>; onSendTurn?: (text: string) => void }>;
 
 const REGISTRY: Partial<Record<VisualPayload["type"], VisualComponent>> = {
@@ -32,17 +51,15 @@ const REGISTRY: Partial<Record<VisualPayload["type"], VisualComponent>> = {
   // Finance
   emi_panel: EmiPanel,
   insurance_panel: InsurancePanel,
-  exchange_panel: ExchangePanel,
-  finance_triple: EmiPanel,  // finance_triple renders EMI panel as primary; full layout handled at page level
+  exchange_panel: ExchangePhotoFlow,  // Phase D: enhanced exchange panel
+  finance_triple: EmiPanel,
   // EV
   trip_map: TripMap,
   trip_plan: TripPlanCard,
-  // charger_list and tco_comparison fall through to the default placeholder below
   // Subscription
   subscription_quote: SubscriptionQuote,
   // Service
   service_status: ServiceStatus,
-  // service_slots falls through to the default placeholder below
   invoice_breakdown: EstimatedBillCard,
   // Documents
   document_gallery: DocumentGallery,
@@ -51,6 +68,23 @@ const REGISTRY: Partial<Record<VisualPayload["type"], VisualComponent>> = {
   // Lifestyle
   lifestyle_quiz: LifestyleQuiz,
   model_recommendations: ModelRecommendationGrid,
+  // Phase D
+  visualizer_result: VisualizerResult,
+  test_drive_route: TestDriveRoute,
+  document_onboarding: DocumentOnboarding,
+  delivery_timeline: DeliveryTimeline,
+  first_drive_feedback: FirstDriveFeedback,
+  app_pairing_steps: AppPairingSteps,
+  home_charger_install: HomeChargerInstall,
+  recall_notice: RecallNotice,
+  loaner_card: LoanerCard,
+  accident_fnol: AccidentFnol,
+  warranty_status: WarrantyStatus,
+  upgrade_offer: UpgradeOffer,
+  loyalty_card: LoyaltyCard,
+  referral_link: ReferralLink,
+  lifecycle_milestone: LifecycleMilestone,
+  carbon_coach: CarbonCoach,
 };
 
 interface VisualPayloadRendererProps {

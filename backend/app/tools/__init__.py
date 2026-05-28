@@ -15,6 +15,9 @@ from app.tools import documents_tools as documents_tools  # noqa: F401
 from app.tools import roadside_tools as roadside_tools  # noqa: F401
 from app.tools import lifestyle_tools as lifestyle_tools  # noqa: F401
 
+# Phase D tools
+from app.tools import phase_d_tools as phase_d_tools  # noqa: F401
+
 __all__ = [
     "sales_tools",
     "shared_tools",
@@ -25,4 +28,5 @@ __all__ = [
     "documents_tools",
     "roadside_tools",
     "lifestyle_tools",
+    "phase_d_tools",
 ]

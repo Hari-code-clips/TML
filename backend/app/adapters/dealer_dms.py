@@ -202,3 +202,162 @@ async def request_technician_callback(
         "status": "scheduled",
         "reversible_until": reversible_until,
     }
+
+
+# ---------------------------------------------------------------------------
+# Phase D — Delivery Tracker
+# ---------------------------------------------------------------------------
+
+_DELIVERY_STAGES = [
+    "booking_confirmed",
+    "production_allocated",
+    "in_transit_to_dealer",
+    "pre_delivery_inspection",
+    "rto_registration",
+    "insurance_binder",
+    "accessories_fitment",
+    "ready_for_delivery",
+    "delivered",
+]
+
+
+async def get_delivery_milestones(booking_id: str) -> dict:
+    """Return delivery milestone status for a booking. Read-only."""
+    h = _hash_int(booking_id, 1_000_000)
+    current_idx = h % len(_DELIVERY_STAGES)
+    current_stage = _DELIVERY_STAGES[current_idx]
+
+    milestones = []
+    for i, stage in enumerate(_DELIVERY_STAGES):
+        if i < current_idx:
+            status = "completed"
+            eta = None
+        elif i == current_idx:
+            status = "in_progress"
+            eta_days = 1 + (h % 3)
+            eta = (datetime.now(timezone.utc) + timedelta(days=eta_days)).isoformat()
+        else:
+            status = "pending"
+            eta_days = (i - current_idx) * 2 + (h % 3)
+            eta = (datetime.now(timezone.utc) + timedelta(days=eta_days)).isoformat()
+
+        milestones.append({"stage": stage, "status": status, "eta": eta})
+
+    # Estimated delivery
+    remaining = len(_DELIVERY_STAGES) - current_idx
+    delivery_eta = (datetime.now(timezone.utc) + timedelta(days=remaining * 2)).isoformat()
+
+    return {
+        "booking_id": booking_id,
+        "milestones": milestones,
+        "current_stage": current_stage,
+        "delivery_eta": delivery_eta,
+    }
+
+
+async def schedule_delivery(
+    booking_id: str,
+    delivery_datetime: str,
+) -> dict:
+    """Schedule the final delivery appointment. Reversible up to 24h before."""
+    try:
+        del_dt = datetime.fromisoformat(delivery_datetime.replace("Z", "+00:00"))
+        reversible_until = (del_dt - timedelta(hours=24)).isoformat()
+    except ValueError:
+        reversible_until = delivery_datetime
+
+    return {
+        "delivery_slot_id": f"DEL-{str(uuid4())[:8].upper()}",
+        "booking_id": booking_id,
+        "scheduled_for": delivery_datetime,
+        "status": "scheduled",
+        "reversible_until": reversible_until,
+        "note": "Bring original ID proof and bank draft/UPI receipt for balance payment.",
+    }
+
+
+# ---------------------------------------------------------------------------
+# Phase D — Loaner Coordinator
+# ---------------------------------------------------------------------------
+
+_LOANER_FLEET = [
+    {"model": "Tata Nexon ICE", "class": "compact_suv", "color": "Daytona Grey"},
+    {"model": "Tata Punch ICE", "class": "micro_suv", "color": "Tropical Mist"},
+    {"model": "Tata Tiago ICE", "class": "hatchback", "color": "Avenue White"},
+    {"model": "Tata Tigor ICE", "class": "sedan", "color": "Arizona Blue"},
+]
+
+
+async def request_loaner_vehicle(
+    service_booking_id: str,
+    vehicle_class: str,
+) -> dict:
+    """Arrange a replacement vehicle while customer's car is in service. Reversible."""
+    h = _hash_int(service_booking_id + vehicle_class, len(_LOANER_FLEET))
+    loaner = _LOANER_FLEET[h % len(_LOANER_FLEET)]
+    available_from = (datetime.now(timezone.utc) + timedelta(hours=2)).isoformat()
+
+    center = _SERVICE_CENTERS[h % len(_SERVICE_CENTERS)]
+
+    return {
+        "loaner_booking_id": f"LOAN-{str(uuid4())[:8].upper()}",
+        "service_booking_id": service_booking_id,
+        "loaner_model": loaner["model"],
+        "loaner_color": loaner["color"],
+        "vehicle_class": loaner["class"],
+        "available_from": available_from,
+        "pickup_location": center["name"],
+        "pickup_address": f"{center['city']} — call centre on arrival",
+        "status": "confirmed",
+        "note": "Loaner is provided complimentary for Gold/Platinum customers. Others at ₹500/day.",
+        "reversible_until": available_from,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Phase D — Tow / Accident Helper
+# ---------------------------------------------------------------------------
+
+_TOW_OPERATORS = [
+    {"name": "Tata RSA Tow — Zone A", "eta_minutes": 25},
+    {"name": "Tata RSA Tow — Zone B", "eta_minutes": 40},
+    {"name": "Tata RSA Tow — Zone C", "eta_minutes": 55},
+]
+
+
+async def arrange_tow(lat: float, lng: float) -> dict:
+    """Arrange tow truck dispatch. Reversible — customer can cancel within 5 min."""
+    h = _hash_int(f"{lat:.3f},{lng:.3f}", len(_TOW_OPERATORS))
+    op = _TOW_OPERATORS[h % len(_TOW_OPERATORS)]
+    dispatched_at = datetime.now(timezone.utc)
+    reversible_until = (dispatched_at + timedelta(minutes=5)).isoformat()
+
+    return {
+        "tow_id": f"TOW-{str(uuid4())[:8].upper()}",
+        "operator": op["name"],
+        "eta_minutes": op["eta_minutes"],
+        "pickup_lat": lat,
+        "pickup_lng": lng,
+        "status": "dispatched",
+        "helpline": "1800 209 8282",
+        "reversible_until": reversible_until,
+        "note": "Share your live location with the driver when they call.",
+    }
+
+
+# ---------------------------------------------------------------------------
+# Phase D — Upgrade Concierge
+# ---------------------------------------------------------------------------
+
+
+async def get_upgrade_eligibility(customer_id: str) -> dict:
+    """Check if customer is eligible for upgrade offer (years of ownership + loyalty)."""
+    h = _hash_int(customer_id, 100)
+    ownership_years = 2 + (h % 5)  # 2-6 years
+
+    return {
+        "customer_id": customer_id,
+        "ownership_years": ownership_years,
+        "eligible": ownership_years >= 3,
+        "reason": "3+ years of ownership qualifies for Tata Upgrade Programme" if ownership_years >= 3 else "Minimum 3 years required",
+    }

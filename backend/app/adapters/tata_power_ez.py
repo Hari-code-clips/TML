@@ -311,3 +311,130 @@ async def reserve_charger(
         "status": "reserved",
         "reversible_until": reversible_until,
     }
+
+
+# ---------------------------------------------------------------------------
+# Phase D — Home Charger (Tata Power EZ home installation)
+# ---------------------------------------------------------------------------
+
+_SURVEY_SLOTS = [
+    {"day_offset": 2, "time": "10:00", "engineer": "Rajesh Nair"},
+    {"day_offset": 3, "time": "14:00", "engineer": "Sunita Menon"},
+    {"day_offset": 4, "time": "11:00", "engineer": "Amit Sharma"},
+    {"day_offset": 5, "time": "16:00", "engineer": "Priya Iyer"},
+]
+
+
+async def schedule_site_survey(
+    customer_id: str,
+    address: str,
+    slot: str,
+) -> dict:
+    """Schedule a home charger site survey. Reversible up to 24h before."""
+    try:
+        slot_dt = datetime.fromisoformat(slot.replace("Z", "+00:00"))
+        reversible_until = (slot_dt - timedelta(hours=24)).isoformat()
+    except ValueError:
+        reversible_until = slot
+
+    survey_id = f"SRV-{str(uuid4())[:8].upper()}"
+
+    return {
+        "survey_id": survey_id,
+        "customer_id": customer_id,
+        "address": address,
+        "slot": slot,
+        "engineer": "Tata Power EZ Engineer",
+        "status": "scheduled",
+        "reversible_until": reversible_until,
+        "note": "Engineer will assess wiring capacity, earthing quality, and charger placement.",
+        "provider": "Tata Power EZ Home Solutions",
+    }
+
+
+async def get_install_quote(survey_id: str) -> dict:
+    """Get home charger installation quote after site survey."""
+    h = _hash_int(survey_id, 1_000_000)
+
+    # AC charger options
+    charger_options = [
+        {
+            "model": "Tata Power EZ AC 3.3 kW",
+            "kw": 3.3,
+            "price_inr": 18_000,
+            "install_inr": 5_000,
+            "total_inr": 23_000,
+            "charge_time_hours": 8,
+        },
+        {
+            "model": "Tata Power EZ AC 7.2 kW",
+            "kw": 7.2,
+            "price_inr": 32_000,
+            "install_inr": 6_500,
+            "total_inr": 38_500,
+            "charge_time_hours": 4,
+        },
+    ]
+    selected = charger_options[h % 2]
+
+    return {
+        "survey_id": survey_id,
+        "recommended_charger": selected,
+        "wiring_upgrade_needed": h % 3 == 0,
+        "wiring_upgrade_cost_inr": 8_000 if h % 3 == 0 else 0,
+        "installation_days": 3 + (h % 3),
+        "warranty_years": 3,
+        "subsidy_available": True,
+        "subsidy_note": "FAME-II subsidy of ₹6,000 applicable for BEV owners",
+        "provider": "Tata Power EZ",
+    }
+
+
+# ---------------------------------------------------------------------------
+# Phase D — Carbon Coach (iRA telemetry + CO2 calculation)
+# ---------------------------------------------------------------------------
+
+_ICE_CO2_G_PER_KM = 120  # g CO2/km for equivalent ICE car
+_EV_CO2_G_PER_KM = 30    # g CO2/km for EV (India grid factor)
+_TREE_CO2_KG_PER_YEAR = 21  # kg CO2 absorbed per tree per year
+
+
+async def get_carbon_savings(vin: str, period_days: int) -> dict:
+    """Calculate CO2 saved vs ICE alternative using iRA telemetry data."""
+    h = _hash_int(vin + str(period_days), 1_000_000)
+
+    # Deterministic distance from VIN hash
+    km_per_day = 20 + (h % 60)  # 20-79 km/day
+    total_km = km_per_day * period_days
+
+    ice_co2_g = total_km * _ICE_CO2_G_PER_KM
+    ev_co2_g = total_km * _EV_CO2_G_PER_KM
+    saved_g = ice_co2_g - ev_co2_g
+    saved_kg = round(saved_g / 1000, 2)
+
+    trees_equivalent = round(saved_kg / _TREE_CO2_KG_PER_YEAR * (period_days / 365), 2)
+
+    return {
+        "vin": vin,
+        "period_days": period_days,
+        "distance_km": total_km,
+        "co2_kg_saved": saved_kg,
+        "trees_equivalent": round(trees_equivalent, 1),
+        "ice_co2_kg": round(ice_co2_g / 1000, 2),
+        "ev_co2_kg": round(ev_co2_g / 1000, 2),
+        "note": "Calculated vs equivalent ICE vehicle at India grid emission factor 2026.",
+        "source": "iRA Telemetry",
+    }
+
+
+async def share_carbon_summary(vin: str, period_days: int) -> dict:
+    """Generate a shareable carbon summary stub URL."""
+    from uuid import uuid4 as _uuid4
+    share_id = str(_uuid4())[:8].upper()
+    return {
+        "share_url": f"https://ev.tatamotors.com/carbon/{share_id}",
+        "image_url": f"https://ev.tatamotors.com/carbon/{share_id}/og.png",
+        "valid_hours": 48,
+        "stub": True,
+        "note": "Shareable carbon summary — valid 48 hours.",
+    }

@@ -85,3 +85,33 @@ async def get_insurance_binder(customer_id: str, quote_id: str) -> dict:
         "status": "drafted",
         "reversible_until": reversible_until,
     }
+
+
+# ---------------------------------------------------------------------------
+# Phase D — FNOL (First Notice of Loss) for accident claims
+# ---------------------------------------------------------------------------
+
+
+async def file_fnol(
+    customer_id: str,
+    accident_details: dict,
+) -> dict:
+    """File a First Notice of Loss with Tata AIG.
+
+    Gated — requires customer confirmation before filing.
+    """
+    incident_id = f"FNOL-{str(uuid4())[:8].upper()}"
+    filed_at = datetime.now(timezone.utc).isoformat()
+
+    return {
+        "incident_id": incident_id,
+        "customer_id": customer_id,
+        "status": "filed",
+        "filed_at": filed_at,
+        "claim_ref": f"TG{str(uuid4()).replace('-', '')[:10].upper()}",
+        "accident_details": accident_details,
+        "helpline": "1800 266 7780",
+        "survey_eta_hours": 24,
+        "note": "Surveyor will contact you within 24 hours. Keep vehicle at incident location if possible.",
+        "insurer": "Tata AIG",
+    }

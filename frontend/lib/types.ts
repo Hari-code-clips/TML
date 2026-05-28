@@ -5,6 +5,7 @@
 
 export interface VisualPayload {
   type:
+    // Phase A-C
     | "model_card"
     | "model_comparison"
     | "emi_panel"
@@ -24,7 +25,24 @@ export interface VisualPayload {
     | "lifestyle_quiz"
     | "model_recommendations"
     | "generated_image"
-    | "none";
+    | "none"
+    // Phase D
+    | "visualizer_result"
+    | "test_drive_route"
+    | "document_onboarding"
+    | "delivery_timeline"
+    | "first_drive_feedback"
+    | "app_pairing_steps"
+    | "home_charger_install"
+    | "recall_notice"
+    | "loaner_card"
+    | "accident_fnol"
+    | "warranty_status"
+    | "upgrade_offer"
+    | "loyalty_card"
+    | "referral_link"
+    | "lifecycle_milestone"
+    | "carbon_coach";
   data: Record<string, unknown>;
   layout_hint: "right_panel" | "above_chat" | "full_screen" | "overlay";
 }

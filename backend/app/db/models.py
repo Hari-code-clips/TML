@@ -365,3 +365,97 @@ class RoutingWeight(Base):
         UniqueConstraint("intent", "agent", name="routing_weights_intent_agent_uq"),
         Index("routing_weights_intent_idx", "intent"),
     )
+
+
+# ---------------------------------------------------------------------------
+# Phase D — referrals, loyalty_events, recalls
+# ---------------------------------------------------------------------------
+
+
+class Referral(Base):
+    """Tracks customer referrals."""
+
+    __tablename__ = "referrals"
+
+    id: Mapped[str] = mapped_column(
+        PG_UUID(as_uuid=False),
+        primary_key=True,
+        server_default=sa_text("gen_random_uuid()"),
+    )
+    referrer_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("customers.id"), nullable=False
+    )
+    referred_phone: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # populated when referred customer converts
+    referred_id: Mapped[str | None] = mapped_column(
+        Text, ForeignKey("customers.id"), nullable=True
+    )
+    # pending|registered|test_drove|purchased|expired
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="pending")
+    reward_value_inr: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    referrer: Mapped["Customer"] = relationship("Customer", foreign_keys=[referrer_id])
+
+    __table_args__ = (
+        Index("referrals_referrer_idx", "referrer_id"),
+        Index("referrals_status_idx", "status"),
+    )
+
+
+class LoyaltyEvent(Base):
+    """Individual loyalty point events per customer."""
+
+    __tablename__ = "loyalty_events"
+
+    id: Mapped[int] = mapped_column(
+        BigInteger,
+        Identity(always=False, start=1, increment=1),
+        primary_key=True,
+        autoincrement=True,
+    )
+    customer_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("customers.id"), nullable=False
+    )
+    # purchase|amc_renew|referral|nps_promoter
+    event_type: Mapped[str] = mapped_column(Text, nullable=False)
+    points_delta: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    customer: Mapped["Customer"] = relationship("Customer")
+
+    __table_args__ = (
+        Index("loyalty_events_customer_idx", "customer_id"),
+        Index("loyalty_events_created_idx", "created_at"),
+    )
+
+
+class Recall(Base):
+    """Tata Motors safety recall registry."""
+
+    __tablename__ = "recalls"
+
+    id: Mapped[str] = mapped_column(
+        PG_UUID(as_uuid=False),
+        primary_key=True,
+        server_default=sa_text("gen_random_uuid()"),
+    )
+    model_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("model_catalog.id"), nullable=False
+    )
+    # Comma-separated VIN prefixes, e.g. "MAT4461,MAT4462"
+    vin_range: Mapped[str | None] = mapped_column(Text, nullable=True)
+    issue: Mapped[str] = mapped_column(Text, nullable=False)
+    # critical|safety|service
+    severity: Mapped[str] = mapped_column(Text, nullable=False)
+    announced_on: Mapped[date | None] = mapped_column(nullable=True)
+    fix_window_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    __table_args__ = (
+        Index("recalls_model_idx", "model_id"),
+        Index("recalls_severity_idx", "severity"),
+    )

@@ -83,6 +83,33 @@ def build_scheduler() -> AsyncIOScheduler:
         misfire_grace_time=600,
     )
 
+    # Phase D proactive agents
+    from app.agents.proactive.first_drive import FirstDriveProactiveAgent
+    from app.agents.proactive.recall_watch import RecallWatchProactiveAgent
+
+    first_drive_agent = FirstDriveProactiveAgent()
+    recall_watch_agent = RecallWatchProactiveAgent()
+
+    sched.add_job(
+        first_drive_agent.run_once,
+        trigger=CronTrigger.from_crontab("0 10 * * *"),
+        id="first_drive_proactive",
+        name="First Drive Check-in Agent",
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=600,
+    )
+
+    sched.add_job(
+        recall_watch_agent.run_once,
+        trigger=CronTrigger.from_crontab("0 6 * * *"),
+        id="recall_watch_proactive",
+        name="Recall Watch Agent",
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=600,
+    )
+
     # --- Supervisor watcher (every 60s) ---
     from app.supervisor.watcher import SupervisorWatcher
     watcher = SupervisorWatcher()
@@ -128,10 +155,14 @@ def get_proactive_agent(name: str):
         from app.agents.proactive.lead_nurture import LeadNurtureAgent
         from app.agents.proactive.service_predictive import ServicePredictiveAgent
         from app.agents.proactive.warranty_watch import WarrantyWatchAgent
+        from app.agents.proactive.first_drive import FirstDriveProactiveAgent
+        from app.agents.proactive.recall_watch import RecallWatchProactiveAgent
         _PROACTIVE_AGENTS = {
             "lead_nurture": LeadNurtureAgent,
             "service_predictive": ServicePredictiveAgent,
             "warranty_watch": WarrantyWatchAgent,
+            "first_drive_proactive": FirstDriveProactiveAgent,
+            "recall_watch_proactive": RecallWatchProactiveAgent,
         }
     cls = _PROACTIVE_AGENTS.get(name)
     return cls() if cls else None

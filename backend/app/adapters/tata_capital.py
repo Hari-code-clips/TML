@@ -136,3 +136,108 @@ async def apply_for_loan(
         "tenure_years": tenure_years,
         "reversible_until": reversible_until,
     }
+
+
+# ---------------------------------------------------------------------------
+# Phase D — Document Agent (KYC + loan application drafting)
+# ---------------------------------------------------------------------------
+
+
+async def submit_kyc(
+    customer_id: str,
+    doc_type: str,
+    doc_url: str,
+) -> dict:
+    """Submit a KYC document. Reversible within 7 days."""
+    reversible_until = (
+        datetime.now(timezone.utc) + timedelta(days=7)
+    ).isoformat()
+
+    return {
+        "kyc_submission_id": f"KYC-{str(uuid4())[:8].upper()}",
+        "customer_id": customer_id,
+        "doc_type": doc_type,
+        "doc_url": doc_url,
+        "status": "submitted",
+        "verification_eta_hours": 4,
+        "reversible_until": reversible_until,
+        "lender": "Tata Capital",
+    }
+
+
+async def draft_loan_application(
+    customer_id: str,
+    model_id: str,
+    variant: str,
+    on_road_inr: int,
+    down_payment_inr: int,
+    tenure_years: int,
+    employment_type: str = "salaried",
+) -> dict:
+    """Draft a Tata Capital loan application. Reversible within 7 days."""
+    principal = on_road_inr - down_payment_inr
+    emi = _emi(principal, _MONTHLY_RATE, tenure_years * 12)
+    reversible_until = (
+        datetime.now(timezone.utc) + timedelta(days=7)
+    ).isoformat()
+
+    return {
+        "draft_id": f"DRAFT-{str(uuid4())[:8].upper()}",
+        "customer_id": customer_id,
+        "model_id": model_id,
+        "variant": variant,
+        "on_road_inr": on_road_inr,
+        "down_payment_inr": down_payment_inr,
+        "tenure_years": tenure_years,
+        "employment_type": employment_type,
+        "emi_inr": emi,
+        "interest_rate_pct": _ANNUAL_RATE_PCT,
+        "status": "draft",
+        "reversible_until": reversible_until,
+        "lender": "Tata Capital",
+        "next_step": "Submit KYC documents to activate application",
+    }
+
+
+# ---------------------------------------------------------------------------
+# Phase D — Upgrade Concierge
+# ---------------------------------------------------------------------------
+
+
+async def get_upgrade_offer(customer_id: str) -> dict:
+    """Get upgrade offer combining exchange value + loyalty discount + recommendation."""
+    import hashlib as _hashlib
+    h = int(_hashlib.md5(customer_id.encode()).hexdigest(), 16)  # noqa: S324
+
+    # Deterministic current vehicle
+    models = ["nexon_ice", "tiago_ice", "punch_ice", "harrier_ice"]
+    current_model = models[h % len(models)]
+
+    # Deterministic recommended upgrade
+    upgrades = {
+        "tiago_ice": "nexon_ice",
+        "punch_ice": "curvv_ev",
+        "nexon_ice": "harrier_ev",
+        "harrier_ice": "safari",
+    }
+    recommended = upgrades.get(current_model, "nexon_ev")
+
+    # Pricing
+    exchange_value = 300_000 + (h % 400_000)
+    loyalty_discount = 25_000 if (h % 4) < 2 else 15_000
+    recommended_price = 2_000_000 + (h % 1_000_000)
+    effective_price = recommended_price - exchange_value - loyalty_discount
+
+    return {
+        "customer_id": customer_id,
+        "current_vehicle": current_model,
+        "recommended_upgrade": recommended,
+        "exchange_value_inr": exchange_value,
+        "loyalty_discount_inr": loyalty_discount,
+        "new_vehicle_price_inr": recommended_price,
+        "effective_price_inr": effective_price,
+        "total_savings_inr": exchange_value + loyalty_discount,
+        "emi_estimate_inr": _emi(effective_price, _MONTHLY_RATE, 60),
+        "offer_valid_days": 30,
+        "lender": "Tata Capital",
+    }

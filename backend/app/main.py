@@ -14,14 +14,15 @@ from app.api.sessions import router as sessions_router
 from app.api.turns import router as turns_router
 from app.api.confirm import router as confirm_router
 from app.api.admin import router as admin_router
+from app.api.visualize import router as visualize_router
 from app.config import settings
 from app.db.session import engine
 
-# Trigger tool registrations at import time
+# Trigger tool registrations at import time (Phase D included)
 import app.tools  # noqa: F401
 
-# Trigger sub-agent registration at import time
-import app.agents.sales  # noqa: F401
+# Trigger sub-agent registration at import time (all phases)
+import app.agents  # noqa: F401
 
 structlog.configure(
     wrapper_class=structlog.make_filtering_bound_logger(
@@ -117,3 +118,4 @@ app.include_router(sessions_router, prefix="/api")
 app.include_router(turns_router, prefix="/api")
 app.include_router(confirm_router, prefix="/api")
 app.include_router(admin_router, prefix="/api")
+app.include_router(visualize_router)
