@@ -10,8 +10,17 @@ from sqlalchemy import text
 
 from app.api.health import router as health_router
 from app.api.smoke import router as smoke_router
+from app.api.sessions import router as sessions_router
+from app.api.turns import router as turns_router
+from app.api.confirm import router as confirm_router
 from app.config import settings
 from app.db.session import engine
+
+# Trigger tool registrations at import time
+import app.tools  # noqa: F401
+
+# Trigger sub-agent registration at import time
+import app.agents.sales  # noqa: F401
 
 structlog.configure(
     wrapper_class=structlog.make_filtering_bound_logger(
@@ -24,7 +33,7 @@ log = structlog.get_logger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Startup: verify DB connectivity and log configured providers."""
+    """Startup: verify DB connectivity, build graph, log configured providers."""
     log.info(
         "startup",
         provider_primary=settings.provider_primary,
@@ -37,6 +46,14 @@ async def lifespan(app: FastAPI):
         log.info("db_ping_ok")
     except Exception as exc:
         log.warning("db_ping_failed", error=str(exc))
+
+    # Build the LangGraph singleton on startup
+    try:
+        from app.graphs.concierge import get_or_build_graph
+        await get_or_build_graph()
+        log.info("concierge_graph_ready")
+    except Exception as exc:
+        log.warning("concierge_graph_build_failed", error=str(exc))
 
     yield
 
@@ -60,3 +77,6 @@ app.add_middleware(
 
 app.include_router(health_router, prefix="/api")
 app.include_router(smoke_router, prefix="/api")
+app.include_router(sessions_router, prefix="/api")
+app.include_router(turns_router, prefix="/api")
+app.include_router(confirm_router, prefix="/api")
