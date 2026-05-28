@@ -9,6 +9,17 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+
+  /** Redirect /concierge (legacy) to /explore with a 301 permanent redirect. */
+  async redirects() {
+    return [
+      {
+        source: "/concierge",
+        destination: "/explore",
+        permanent: true,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

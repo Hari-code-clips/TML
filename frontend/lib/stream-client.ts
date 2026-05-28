@@ -87,7 +87,7 @@ export async function* streamTurn(
   text: string,
   opts?: { gated_confirmation_token?: string },
 ): AsyncGenerator<StreamEvent> {
-  const body: Record<string, string> = { text };
+  const body: Record<string, unknown> = { text };
   if (opts?.gated_confirmation_token) {
     body.gated_confirmation_token = opts.gated_confirmation_token;
   }
@@ -113,8 +113,59 @@ export async function* streamTurn(
   }
 
   const reader = response.body.getReader();
-  const decoder = new TextDecoder("utf-8");
+  yield* _readSseStream(reader);
+}
 
+/**
+ * streamTurnWithContext — Same as streamTurn but includes `context.tab` in
+ * the request body so the backend intent router can soft-weight routing.
+ */
+export async function* streamTurnWithContext(
+  sessionId: string,
+  text: string,
+  tab: string,
+  opts?: { gated_confirmation_token?: string },
+): AsyncGenerator<StreamEvent> {
+  const body: Record<string, unknown> = {
+    text,
+    context: { tab },
+  };
+  if (opts?.gated_confirmation_token) {
+    body.gated_confirmation_token = opts.gated_confirmation_token;
+  }
+
+  const response = await fetch(
+    `${BACKEND_URL}/api/sessions/${sessionId}/turns`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "text/event-stream",
+      },
+      body: JSON.stringify(body),
+    },
+  );
+
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+  }
+
+  if (!response.body) {
+    throw new Error("Response body is null — SSE not supported");
+  }
+
+  const reader = response.body.getReader();
+  yield* _readSseStream(reader);
+}
+
+// ---------------------------------------------------------------------------
+// Internal SSE reader (shared by streamTurn and streamTurnWithContext)
+// ---------------------------------------------------------------------------
+
+async function* _readSseStream(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+): AsyncGenerator<StreamEvent> {
+  const decoder = new TextDecoder("utf-8");
   let buffer = "";
   let currentEventLines: string[] = [];
 

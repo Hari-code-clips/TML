@@ -473,3 +473,80 @@ async def get_routing_weights(dep=Depends(_require_admin)) -> dict:
             for r in rows.all()
         ]
     return {"weights": weights, "count": len(weights)}
+
+
+# ---------------------------------------------------------------------------
+# GET /api/admin/lifecycle/{customer_id}  (spec §E.8)
+# ---------------------------------------------------------------------------
+
+
+@router.get("/admin/lifecycle/{customer_id}")
+async def get_customer_lifecycle(
+    customer_id: str,
+    dep=Depends(_require_admin),
+) -> dict:
+    """Return a customer's lifecycle stage and recent events.
+
+    Spec §E.8: admin endpoint for lifecycle stage inspection.
+    """
+    from app.db.models import CustomerProfile, AuditEvent as AE
+
+    async with AsyncSessionLocal() as db:
+        # Fetch the customer profile
+        profile_row = await db.execute(
+            select(
+                CustomerProfile.customer_id,
+                CustomerProfile.lifecycle_stage,
+                CustomerProfile.loyalty_tier,
+                CustomerProfile.referrals_made,
+                CustomerProfile.last_active_at,
+                CustomerProfile.updated_at,
+            ).where(CustomerProfile.customer_id == customer_id)
+        )
+        profile = profile_row.fetchone()
+
+        # Fetch recent audit events for this customer's sessions
+        events_result = await db.execute(
+            select(
+                AE.event_type,
+                AE.agent,
+                AE.tool,
+                AE.latency_ms,
+                AE.created_at,
+            )
+            .join(Session, AE.session_id == Session.id, isouter=True)
+            .where(Session.customer_id == customer_id)
+            .order_by(desc(AE.created_at))
+            .limit(20)
+        )
+        events = [
+            {
+                "event_type": r.event_type,
+                "agent": r.agent,
+                "tool": r.tool,
+                "latency_ms": r.latency_ms,
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+            }
+            for r in events_result.all()
+        ]
+
+    if not profile:
+        return {
+            "customer_id": customer_id,
+            "lifecycle_stage": "unknown",
+            "loyalty_tier": None,
+            "referrals_made": 0,
+            "recent_events": events,
+            "last_active_at": None,
+        }
+
+    return {
+        "customer_id": customer_id,
+        "lifecycle_stage": profile.lifecycle_stage,
+        "loyalty_tier": profile.loyalty_tier,
+        "referrals_made": profile.referrals_made or 0,
+        "recent_events": events,
+        "last_active_at": (
+            profile.last_active_at.isoformat() if profile.last_active_at else None
+        ),
+    }

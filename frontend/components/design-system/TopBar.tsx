@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Image from "next/image";
 import BrandStripe from "./BrandStripe";
+import TabNav from "./TabNav";
 import { cn } from "@/lib/cn";
 
 // Official Tata Motors wordmark URLs from Scene7 CDN (design doc §5.1)
@@ -13,6 +14,12 @@ interface TopBarProps {
   className?: string;
   /** When true, shows the EV wordmark instead of the standard ICE wordmark. */
   evTheme?: boolean;
+  /** When true, renders the TabNav below the brand strip. */
+  showTabs?: boolean;
+  /** Current lifecycle stage for the stage-dot on TabNav. */
+  currentStage?: string;
+  /** When true, unlocks My Vehicle + Service tabs. */
+  isOwner?: boolean;
 }
 
 export default function TopBar({
@@ -20,6 +27,9 @@ export default function TopBar({
   rightSlot,
   className,
   evTheme = false,
+  showTabs = false,
+  currentStage,
+  isOwner = false,
 }: TopBarProps) {
   const wordmarkSrc = evTheme ? WORDMARK_EV : WORDMARK_ICE;
   const wordmarkAlt = evTheme ? "Tata EV" : "Tata Motors";
@@ -30,12 +40,14 @@ export default function TopBar({
   return (
     <header
       className={cn(
-        "sticky top-0 z-50 h-16 w-full",
+        "sticky top-0 z-50 w-full",
         "bg-surface border-b border-outline-variant",
         className,
       )}
+      data-testid="top-bar"
     >
-      <div className="max-w-container mx-auto h-full px-unit-lg flex items-center justify-between">
+      {/* Brand strip */}
+      <div className="h-16 max-w-container mx-auto px-unit-lg flex items-center justify-between">
         {/* Left: wordmark + stripe + page title */}
         <div className="flex items-center gap-unit-sm">
           <Image
@@ -58,6 +70,11 @@ export default function TopBar({
           <div className="flex items-center gap-unit-sm">{rightSlot}</div>
         )}
       </div>
+
+      {/* Tab navigation — rendered below the brand strip */}
+      {showTabs && (
+        <TabNav currentStage={currentStage} isOwner={isOwner} />
+      )}
     </header>
   );
 }

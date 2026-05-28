@@ -554,7 +554,7 @@ export default function AdminPage() {
   if (!isAdmin) {
     return (
       <div className="min-h-screen bg-background flex flex-col">
-        <TopBar pageTitle="Admin" />
+        <TopBar pageTitle="Admin" showTabs />
         <main className="flex-1 flex flex-col items-center justify-center gap-4">
           <p className="font-display text-2xl text-on-background">
             Admin access required
@@ -569,7 +569,7 @@ export default function AdminPage() {
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
-      <TopBar pageTitle="Admin" />
+      <TopBar pageTitle="Admin" showTabs />
 
       <main className="flex-1 max-w-screen-xl mx-auto w-full px-4 py-6 space-y-6">
         {/* Header */}

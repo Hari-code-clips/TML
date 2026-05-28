@@ -25,9 +25,15 @@ log = structlog.get_logger(__name__)
 router = APIRouter(prefix="/sessions", tags=["turns"])
 
 
+class TurnContext(BaseModel):
+    """Optional context metadata sent from the frontend (spec §E.3)."""
+    tab: str | None = None  # "explore" | "quote" | "test-drive" | "my-vehicle" | "service"
+
+
 class TurnRequest(BaseModel):
     text: str
     gated_confirmation_token: str | None = None
+    context: TurnContext | None = None
 
 
 def _sse_event(event_type: str, data: dict) -> dict:
@@ -100,6 +106,8 @@ async def _stream_turn(
         "user_message": payload.text,
         "locale": session.locale or "en-IN",
         "latency_ms": {},
+        # Tab context from the frontend (spec §E.3) — soft-weights routing
+        "tab_context": payload.context.tab if payload.context else None,
     }
 
     if payload.gated_confirmation_token:

@@ -18,6 +18,8 @@ type VoiceButtonState = "idle" | "listening" | "processing";
 interface VoiceButtonProps {
   state: VoiceButtonState;
   onToggle: () => void;
+  /** When true, renders as a compact inline button (not fixed-position floating). */
+  inline?: boolean;
 }
 
 const ARIA_LABELS: Record<VoiceButtonState, string> = {
@@ -26,7 +28,39 @@ const ARIA_LABELS: Record<VoiceButtonState, string> = {
   processing: "Processing",
 };
 
-export default function VoiceButton({ state, onToggle }: VoiceButtonProps) {
+export default function VoiceButton({ state, onToggle, inline = false }: VoiceButtonProps) {
+  if (inline) {
+    return (
+      <button
+        onClick={onToggle}
+        disabled={state === "processing"}
+        aria-label={ARIA_LABELS[state]}
+        aria-pressed={state === "listening"}
+        className={cn(
+          "w-10 h-10 rounded-full flex items-center justify-center transition-colors duration-200",
+          "focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 outline-none",
+          state === "idle" && "bg-primary",
+          state === "listening" && "bg-primary-container",
+          state === "processing" && "bg-primary opacity-80 cursor-not-allowed",
+        )}
+      >
+        {state === "processing" ? (
+          <span
+            className="w-4 h-4 rounded-full border-2 border-white border-t-primary-fixed-dim"
+            style={{ animation: "spin 0.8s linear infinite" }}
+            aria-hidden="true"
+          />
+        ) : (
+          <MaterialIcon
+            name={state === "listening" ? "stop" : "mic"}
+            className="text-on-primary text-[18px] select-none"
+            aria-hidden="true"
+          />
+        )}
+      </button>
+    );
+  }
+
   return (
     <div className="fixed bottom-6 right-6 z-50" aria-live="polite">
       {/* Pulsating ring (listening only) */}

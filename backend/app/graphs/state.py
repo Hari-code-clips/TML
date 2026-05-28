@@ -121,6 +121,10 @@ class ConciergeState(TypedDict, total=False):
     user_message: str
     locale: str
 
+    # Tab context — soft-weights the routing toward agents serving this tab
+    # (spec §E.3). One of: explore | quote | test-drive | my-vehicle | service
+    tab_context: str | None
+
     # Intent stage
     extracted_intents: list[dict]   # serialized Intent
     extracted_entities: dict
