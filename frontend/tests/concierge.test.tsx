@@ -114,7 +114,7 @@ describe("ModelCard", () => {
     expect(screen.getByText("Nexon EV")).toBeInTheDocument();
   });
 
-  it("renders formatted price", () => {
+  it("renders formatted price (Lakh notation for ≥100k)", () => {
     render(
       <ModelCard
         data={{
@@ -124,37 +124,79 @@ describe("ModelCard", () => {
         }}
       />,
     );
-    // Price is rendered as ₹13,99,000 in en-IN locale
-    expect(screen.getByText(/13,99,000/)).toBeInTheDocument();
+    // formatInr renders 13,99,000 as "₹13.99 L" — the Lakh notation
+    expect(screen.getByText(/₹13\.99 L/)).toBeInTheDocument();
   });
 
-  it("renders variant pills", () => {
+  it("renders variant pills from data.variants", () => {
     render(
       <ModelCard
         data={{
           model_id: "nexon_ev",
           display_name: "Nexon EV",
           starting_price_inr: 1399000,
+          variants: [
+            { name: "Creative+ MR" },
+            { name: "Empowered+ LR" },
+          ],
         }}
       />,
     );
-    expect(screen.getByRole("option", { name: "Pure" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "Empowered X" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Creative+ MR" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Empowered+ LR" })).toBeInTheDocument();
   });
 
   it("calls onSendTurn when a variant is clicked", async () => {
     const onSendTurn = vi.fn();
     render(
       <ModelCard
-        data={{ model_id: "nexon_ev", display_name: "Nexon EV", starting_price_inr: 1399000 }}
+        data={{
+          model_id: "nexon_ev",
+          display_name: "Nexon EV",
+          starting_price_inr: 1399000,
+          variants: [{ name: "Creative+ MR" }, { name: "Empowered+ LR" }],
+        }}
         onSendTurn={onSendTurn}
       />,
     );
-    const adventureBtn = screen.getByRole("option", { name: "Adventure" });
-    await act(async () => { fireEvent.click(adventureBtn); });
+    const btn = screen.getByRole("option", { name: "Empowered+ LR" });
+    await act(async () => { fireEvent.click(btn); });
     expect(onSendTurn).toHaveBeenCalledWith(
-      expect.stringContaining("Adventure"),
+      expect.stringContaining("Empowered+ LR"),
     );
+  });
+
+  it("falls back to placeholder when hero_image_key is missing", () => {
+    const { container } = render(
+      <ModelCard
+        data={{
+          model_id: "unknown_model",
+          display_name: "Unknown",
+        }}
+      />,
+    );
+    const img = container.querySelector("img");
+    expect(img).not.toBeNull();
+    expect(img?.getAttribute("src") ?? "").toMatch(/(svg|placeholder|TATA)/i);
+  });
+
+  it("omits the EMI panel when starting_price_inr is missing", () => {
+    render(
+      <ModelCard
+        data={{ model_id: "nexon_ev", display_name: "Nexon EV" }}
+      />,
+    );
+    expect(screen.queryByText(/EMI · Tata Capital/i)).toBeNull();
+  });
+
+  it("renders Book a test drive and Reserve CTAs", () => {
+    render(
+      <ModelCard
+        data={{ model_id: "nexon_ev", display_name: "Nexon EV", starting_price_inr: 1399000 }}
+      />,
+    );
+    expect(screen.getByRole("button", { name: /Book a test drive/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Reserve this vehicle/i })).toBeInTheDocument();
   });
 });
 

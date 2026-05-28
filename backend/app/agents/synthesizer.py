@@ -6,8 +6,128 @@ import json
 import time
 from pathlib import Path
 
+from sqlalchemy import select
+
 from app.audit import logger as audit
 from app.graphs.state import ConciergeState, SynthesizerOutput, VisualPayload
+
+
+async def _load_model_from_db(model_id: str) -> dict | None:
+    """Look up a model in the catalog. Returns canonical dict the UI can render.
+
+    Falls back to the seed JSON if the DB is unreachable so the smoke
+    tests / keyless dev path still work.
+    """
+    if not model_id:
+        return None
+    try:
+        from app.db.models import ModelCatalog
+        from app.db.session import AsyncSessionLocal
+
+        async with AsyncSessionLocal() as session:
+            row: ModelCatalog | None = await session.scalar(
+                select(ModelCatalog).where(ModelCatalog.id == model_id)
+            )
+            if row is None:
+                return None
+            return {
+                "id": row.id,
+                "display_name": row.display_name,
+                "tagline": row.tagline,
+                "body_style": row.body_style,
+                "segment": row.segment,
+                "powertrain": row.powertrain,
+                "starting_price_inr": row.starting_price_inr,
+                "hero_image_key": row.hero_image_key,
+                "nav_image_key": row.nav_image_key,
+                "details_url": row.details_url,
+                "book_url": row.book_url,
+                "battery_kwh_options": row.battery_kwh_options,
+                "claimed_range_km": row.claimed_range_km,
+                "variants": row.variants,
+                "raw": row.raw,
+            }
+    except Exception:
+        # Fall through to JSON seed
+        pass
+
+    try:
+        seed_path = Path(__file__).resolve().parents[3] / "data" / "catalog_seed.json"
+        if seed_path.exists():
+            seed = json.loads(seed_path.read_text(encoding="utf-8"))
+            for m in seed.get("models", []):
+                if m.get("id") == model_id:
+                    return m
+    except Exception:
+        pass
+    return None
+
+
+_DEFAULT_COLOR_SWATCHES: list[dict] = [
+    {"name": "Pristine White", "swatch_hex": "#F4F4F4"},
+    {"name": "Cosmic Black", "swatch_hex": "#101820"},
+    {"name": "Empowered Oxide", "swatch_hex": "#3A4A55"},
+    {"name": "Flame Red", "swatch_hex": "#A00020"},
+]
+
+
+def _build_model_card_data(model: dict, llm_overlay: dict | None = None) -> dict:
+    """Build the canonical ModelCard payload from a catalog model row.
+
+    LLM-returned fields (selected variant, on-road price, fit_reason) overlay
+    the catalog data so the UI always has the full picture even when the
+    model returned sparse structured output.
+    """
+    overlay = llm_overlay or {}
+
+    variants_raw = model.get("variants") or []
+    variants = [
+        v if isinstance(v, dict) else {"name": str(v)}
+        for v in variants_raw
+    ]
+    if not variants:
+        variants = [{"name": "Standard"}]
+
+    data: dict = {
+        "model_id": model.get("id") or model.get("model_id"),
+        "display_name": model.get("display_name"),
+        "tagline": model.get("tagline"),
+        "segment": model.get("segment"),
+        "powertrain": model.get("powertrain"),
+        "body_style": model.get("body_style"),
+        "starting_price_inr": model.get("starting_price_inr"),
+        "hero_image_key": model.get("hero_image_key"),
+        "nav_image_key": model.get("nav_image_key"),
+        "details_url": model.get("details_url"),
+        "book_url": model.get("book_url"),
+        "battery_kwh_options": model.get("battery_kwh_options"),
+        "claimed_range_km": model.get("claimed_range_km"),
+        "variants": variants,
+        "colors": model.get("colors") or _DEFAULT_COLOR_SWATCHES,
+    }
+
+    # Overlay LLM-returned fields when present (they win for ephemeral context)
+    if overlay.get("selected_variant"):
+        sv = overlay["selected_variant"]
+        data["selected_variant"] = {
+            "name": sv.get("variant") or sv.get("name"),
+            "features": sv.get("features", []),
+        }
+    if overlay.get("on_road_price"):
+        price = overlay["on_road_price"]
+        data["on_road_price"] = {
+            "city": price.get("city"),
+            "ex_showroom_inr": price.get("ex_showroom_inr"),
+            "rto_inr": price.get("rto_inr"),
+            "insurance_handling_inr": price.get("insurance_handling_inr"),
+            "on_road_inr": price.get("on_road_inr"),
+        }
+    if overlay.get("recommended_models"):
+        first = overlay["recommended_models"][0] if overlay["recommended_models"] else {}
+        if first.get("fit_reason"):
+            data["fit_reason"] = first["fit_reason"]
+
+    return data
 
 
 _PROMPT_PATH = Path(__file__).parent / "prompts" / "synthesizer.md"
@@ -45,19 +165,18 @@ def _format_sub_agent_context(state: ConciergeState) -> str:
     return "\n".join(lines)
 
 
-def _pick_visual_payload(
+async def _pick_visual_payload(
     state: ConciergeState,
     synthesizer_result: dict,
 ) -> dict | None:
-    """Pick the best visual payload from sub-agent outputs."""
-    # If synthesizer returned a visual_payload, use it
-    vp = synthesizer_result.get("visual_payload")
-    if vp:
-        return vp
+    """Pick + enrich the visual payload.
 
-    # Otherwise, pick from sub-agent outputs
+    Always merges canonical model data from the DB catalog so the UI never
+    receives sparse data when the LLM returns null fields.
+    """
     sub_outputs: dict[str, dict] = state.get("sub_agent_outputs", {})
     extracted_intents: list[dict] = state.get("extracted_intents", [])
+    extracted_entities: dict = state.get("extracted_entities", {})
 
     # Find primary intent's agent
     primary_agent: str | None = None
@@ -69,8 +188,7 @@ def _pick_visual_payload(
                 primary_agent = agents[0]
                 break
 
-    # Try primary agent first, then any agent with a visual_hint
-    candidates = []
+    candidates: list[tuple[str, dict]] = []
     if primary_agent and primary_agent in sub_outputs:
         candidates.append((primary_agent, sub_outputs[primary_agent]))
     for name, output in sub_outputs.items():
@@ -79,41 +197,25 @@ def _pick_visual_payload(
 
     for _name, output in candidates:
         hint = output.get("visual_hint")
-        if hint:
-            structured = output.get("structured", {})
-            # For model_card: extract model_id from recommended_models
-            data: dict = {}
-            if hint == "model_card":
-                recs = structured.get("recommended_models", [])
-                if recs:
-                    rec = recs[0]
-                    data = {
-                        "model_id": rec.get("model_id", ""),
-                        "display_name": rec.get("display_name", ""),
-                        "starting_price_inr": rec.get("starting_price_inr", 0),
-                        "powertrain": rec.get("powertrain", ""),
-                        "segment": rec.get("segment", ""),
-                    }
-                    # Add price if available
-                    price = structured.get("on_road_price")
-                    if price:
-                        data.update({
-                            "on_road_inr": price.get("on_road_inr", 0),
-                            "ex_showroom_inr": price.get("ex_showroom_inr", 0),
-                            "city": price.get("city", ""),
-                        })
-                    # Add variant if available
-                    variant_info = structured.get("selected_variant")
-                    if variant_info:
-                        data["variant"] = variant_info.get("variant", "")
-                else:
-                    data = structured
-            elif hint == "model_comparison":
-                data = structured
+        if not hint:
+            continue
+        structured = output.get("structured", {}) or {}
+
+        if hint == "model_card":
+            # Resolve model_id from LLM output OR extracted entities
+            recs = structured.get("recommended_models", []) or []
+            model_id = (
+                (recs[0].get("model_id") if recs else None)
+                or extracted_entities.get("model_id")
+            )
+            model = await _load_model_from_db(model_id) if model_id else None
+            if model:
+                data = _build_model_card_data(model, llm_overlay=structured)
             else:
                 data = structured
-
             return {"type": hint, "data": data, "layout_hint": "right_panel"}
+
+        return {"type": hint, "data": structured, "layout_hint": "right_panel"}
 
     return None
 
@@ -165,8 +267,8 @@ async def run_synthesizer(state: ConciergeState) -> dict:
                 "get on-road prices, or book a test drive. What would you like to know?"
             )
 
-    # Pick visual payload
-    visual_payload = _pick_visual_payload(state, structured)
+    # Pick + enrich visual payload (async — pulls canonical model data from DB)
+    visual_payload = await _pick_visual_payload(state, structured)
 
     latency_ms = int((time.monotonic() - t0) * 1000)
     total_latency = sum(
