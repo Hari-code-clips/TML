@@ -206,11 +206,12 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id"),
     )
 
-    # gated_tokens
+    # gated_tokens — session_id is Text (not UUID) so it can hold any session identifier
+    # including non-UUID test IDs or empty strings when session context is unavailable.
     op.create_table(
         "gated_tokens",
         sa.Column("token", sa.Text(), nullable=False),
-        sa.Column("session_id", postgresql.UUID(as_uuid=False), nullable=False),
+        sa.Column("session_id", sa.Text(), nullable=False),
         sa.Column("tool_name", sa.Text(), nullable=False),
         sa.Column("args_hash", sa.Text(), nullable=False),
         sa.Column("expires_at", sa.TIMESTAMP(timezone=True), nullable=False),

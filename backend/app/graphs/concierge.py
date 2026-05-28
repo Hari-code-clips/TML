@@ -42,33 +42,44 @@ def build_concierge_graph(checkpointer=None):
     return graph.compile(checkpointer=checkpointer)
 
 
+# Holds the AsyncPostgresSaver context across the app lifetime so the
+# underlying connection pool stays open for the singleton graph.
+_checkpointer_cm = None
+
+
 async def get_or_build_graph():
-    """Return the compiled graph singleton, building it on first call."""
-    global _graph
+    """Return the compiled graph singleton, building it on first call.
+
+    The LangGraph Postgres checkpointer is created with an async context
+    manager that owns the underlying connection pool. We manually __aenter__
+    it (instead of using `async with`) so the pool stays alive for the
+    lifetime of the process — exiting the context too early closes the pool
+    and any later graph invocation errors with "the connection is closed".
+    """
+    global _graph, _checkpointer_cm
     if _graph is not None:
         return _graph
 
     from app.config import settings
 
-    checkpointer = None
+    try:
+        from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
-    if not settings.provider_use_mocks:
-        try:
-            from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
-
-            async with AsyncPostgresSaver.from_conn_string(
-                settings.langgraph_checkpoint_pg_url
-            ) as saver:
-                await saver.setup()
-                _graph = build_concierge_graph(checkpointer=saver)
-                log.info("concierge_graph_built_with_postgres_checkpointer")
-                return _graph
-        except Exception as exc:
-            log.warning(
-                "postgres_checkpointer_failed",
-                error=str(exc),
-                fallback="in_memory",
-            )
+        _checkpointer_cm = AsyncPostgresSaver.from_conn_string(
+            settings.langgraph_checkpoint_pg_url
+        )
+        saver = await _checkpointer_cm.__aenter__()
+        await saver.setup()
+        _graph = build_concierge_graph(checkpointer=saver)
+        log.info("concierge_graph_built_with_postgres_checkpointer")
+        return _graph
+    except Exception as exc:
+        log.warning(
+            "postgres_checkpointer_failed",
+            error=str(exc),
+            fallback="no_checkpointer",
+        )
+        _checkpointer_cm = None
 
     _graph = build_concierge_graph(checkpointer=None)
     log.info("concierge_graph_built_no_checkpointer")

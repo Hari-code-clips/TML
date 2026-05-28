@@ -16,16 +16,46 @@ from app.providers.exceptions import ProviderRateLimited, ProviderUnavailable
 from app.providers.llm import LLMResponse
 
 
+def _sanitize_schema(schema: dict) -> dict:
+    """Strip keys Gemini Developer API rejects.
+
+    Pydantic v2 emits `additionalProperties: false` and `title` fields that
+    Gemini's Developer-API JSON-schema validator does not accept (it only
+    permits these in Enterprise Agent Platform mode). We also resolve any
+    $defs/$ref pairs Pydantic uses for nested models.
+    """
+    if not isinstance(schema, dict):
+        return schema
+
+    defs = schema.get("$defs") or schema.get("definitions") or {}
+
+    def _walk(node):
+        if isinstance(node, dict):
+            # Inline $ref to its definition
+            ref = node.get("$ref")
+            if ref and ref.startswith("#/$defs/"):
+                def_name = ref.split("/")[-1]
+                if def_name in defs:
+                    return _walk(defs[def_name])
+            cleaned = {}
+            for k, v in node.items():
+                if k in ("additionalProperties", "title", "$defs", "definitions", "discriminator"):
+                    continue
+                cleaned[k] = _walk(v)
+            return cleaned
+        if isinstance(node, list):
+            return [_walk(x) for x in node]
+        return node
+
+    return _walk(schema)
+
+
 def _tools_to_function_declarations(tools: list) -> list[dict]:
     """Convert Tool registry objects to Gemini function declarations."""
     declarations = []
     for tool in tools:
         try:
-            schema = tool.parameters.model_json_schema()
-            # Remove title from top-level and properties
-            schema.pop("title", None)
-            for prop in schema.get("properties", {}).values():
-                prop.pop("title", None)
+            schema = _sanitize_schema(tool.parameters.model_json_schema())
             declarations.append({
                 "name": tool.name,
                 "description": tool.description,
@@ -95,7 +125,11 @@ async def call_gemini(
 
         if response_schema is not None:
             config_kwargs["response_mime_type"] = "application/json"
-            config_kwargs["response_schema"] = response_schema
+            # Sanitize the JSON schema (Gemini Developer API rejects
+            # additionalProperties / $defs / discriminator at top level).
+            config_kwargs["response_schema"] = _sanitize_schema(
+                response_schema.model_json_schema()
+            )
 
         config = GenerateContentConfig(**config_kwargs)
 

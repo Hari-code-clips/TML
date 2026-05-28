@@ -234,3 +234,135 @@ async def test_sse_stream_for_nexon_ev_contains_model_card():
     assert "nexon" in model_id.lower(), (
         f"Expected model_id to contain 'nexon', got: {model_id}"
     )
+
+
+# ---------------------------------------------------------------------------
+# Test 3: gated.surfaced appears in SSE stream for reserve_vehicle intent
+# ---------------------------------------------------------------------------
+
+
+async def test_full_streaming_surfaces_gated_pending_for_reserve_vehicle():
+    """POST 'Reserve a Curvv EV in Bangalore' — assert gated.surfaced event appears
+    in the SSE stream and turn.complete.pending_confirmations is non-empty with a
+    valid token.
+    """
+    import uuid
+    from httpx import ASGITransport, AsyncClient
+    from app.main import app
+
+    fake_session_id = str(uuid.uuid4())
+    mock_turns_db = _make_session_mocks(fake_session_id)
+
+    with (
+        patch("app.api.turns.AsyncSessionLocal") as mock_turns_local,
+        patch("app.api.turns.get_or_build_graph") as mock_graph_getter,
+    ):
+        mock_turns_local.return_value = mock_turns_db
+
+        from app.graphs.concierge import build_concierge_graph
+        real_graph = build_concierge_graph(checkpointer=None)
+        mock_graph_getter.return_value = real_graph
+
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            async with client.stream(
+                "POST",
+                f"/api/sessions/{fake_session_id}/turns",
+                json={"text": "Reserve a Curvv EV in Bangalore"},
+                headers={"Accept": "text/event-stream"},
+            ) as response:
+                assert response.status_code == 200
+                raw_bytes = await response.aread()
+
+    events = _parse_sse_stream(raw_bytes)
+    event_types = [e.get("event") for e in events]
+
+    # gated.surfaced must appear
+    assert "gated.surfaced" in event_types, (
+        f"Expected gated.surfaced event in SSE stream. Got: {event_types}"
+    )
+
+    # Validate gated.surfaced event payload
+    gated_events = [e for e in events if e.get("event") == "gated.surfaced"]
+    assert len(gated_events) >= 1, "Expected at least one gated.surfaced event"
+
+    gated_data = gated_events[0]["data"]
+    assert gated_data.get("token"), "Expected non-empty token in gated.surfaced"
+    assert gated_data.get("tool") == "reserve_vehicle", (
+        f"Expected tool=reserve_vehicle, got: {gated_data.get('tool')}"
+    )
+    assert gated_data.get("summary"), "Expected non-empty summary in gated.surfaced"
+
+    # turn.complete.pending_confirmations must be non-empty
+    complete_events = [e for e in events if e.get("event") == "turn.complete"]
+    assert len(complete_events) == 1, "Expected exactly one turn.complete event"
+
+    complete_data = complete_events[0]["data"]
+    pending = complete_data.get("pending_confirmations", [])
+    assert len(pending) > 0, (
+        f"Expected non-empty pending_confirmations in turn.complete. Got: {pending}"
+    )
+    first_pending = pending[0]
+    assert first_pending.get("token"), "Expected valid token in pending_confirmations"
+    assert first_pending.get("tool") == "reserve_vehicle", (
+        f"Expected tool=reserve_vehicle in pending_confirmations"
+    )
+
+    # Sanity: gated.surfaced token matches turn.complete pending token
+    assert gated_data["token"] == first_pending["token"], (
+        "Token in gated.surfaced must match token in turn.complete.pending_confirmations"
+    )
+
+
+# ---------------------------------------------------------------------------
+# Test 4: No false positives — "Show me the Nexon EV" has no pending_confirmations
+# ---------------------------------------------------------------------------
+
+
+async def test_browse_query_has_no_pending_confirmations():
+    """'Show me the Nexon EV' is a read-only browse — pending_confirmations must be empty."""
+    import uuid
+    from httpx import ASGITransport, AsyncClient
+    from app.main import app
+
+    fake_session_id = str(uuid.uuid4())
+    mock_turns_db = _make_session_mocks(fake_session_id)
+
+    with (
+        patch("app.api.turns.AsyncSessionLocal") as mock_turns_local,
+        patch("app.api.turns.get_or_build_graph") as mock_graph_getter,
+    ):
+        mock_turns_local.return_value = mock_turns_db
+
+        from app.graphs.concierge import build_concierge_graph
+        real_graph = build_concierge_graph(checkpointer=None)
+        mock_graph_getter.return_value = real_graph
+
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            async with client.stream(
+                "POST",
+                f"/api/sessions/{fake_session_id}/turns",
+                json={"text": "Show me the Nexon EV"},
+                headers={"Accept": "text/event-stream"},
+            ) as response:
+                assert response.status_code == 200
+                raw_bytes = await response.aread()
+
+    events = _parse_sse_stream(raw_bytes)
+    event_types = [e.get("event") for e in events]
+
+    # gated.surfaced must NOT appear for a simple browse request
+    assert "gated.surfaced" not in event_types, (
+        f"Did not expect gated.surfaced for browse query. Got: {event_types}"
+    )
+
+    # turn.complete.pending_confirmations must be empty
+    complete_events = [e for e in events if e.get("event") == "turn.complete"]
+    assert len(complete_events) == 1, "Expected exactly one turn.complete"
+    pending = complete_events[0]["data"].get("pending_confirmations", [])
+    assert len(pending) == 0, (
+        f"Expected empty pending_confirmations for browse query, got: {pending}"
+    )

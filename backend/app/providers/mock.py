@@ -348,8 +348,12 @@ async def _mock_sales_structured(state: dict, entities: dict) -> dict:
                     "summary": result.summary,
                     "expires_in_seconds": result.expires_in_seconds,
                 })
-        except Exception:
-            pass
+        except (KeyError, AttributeError, TypeError) as exc:
+            # Only swallow programming errors in entity extraction — let DB / network
+            # errors propagate so they are visible in logs rather than silently dropping
+            # the pending_confirmations list.
+            import logging
+            logging.getLogger(__name__).warning("reserve_vehicle mock error: %s", exc)
 
     return {
         "recommended_models": recommended_models,
