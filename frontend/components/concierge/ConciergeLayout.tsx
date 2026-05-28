@@ -4,24 +4,23 @@
  * ConciergeLayout — Shared wrapper for all lifecycle tab pages.
  *
  * Provides:
- *   - TopBar with tab navigation
- *   - Main content area (CSS grid: 1fr [420px drawer when open])
- *   - Persistent ConciergeDrawer on the right rail
- *   - Bottom footer strip with helpline
- *   - EV theme switching based on visual payload
+ *   - TopBar (sticky, 56px)
+ *   - Main content area (full width — no rail drawer)
+ *   - Floating ConciergeDrawer (popup, collapsed by default)
+ *   - BottomUtilityBar (fixed, 56px) — NOT shown on admin
+ *   - Floating chat button (bottom-right, above bottom bar)
  *
- * Usage:
- *   <ConciergeLayout currentTab="explore">
- *     <ExplorePage />
- *   </ConciergeLayout>
+ * The drawer opens via:
+ *   1. Floating chat bubble button
+ *   2. Mic button in BottomUtilityBar
+ *   3. The "How can we help" CTA pill on /explore
  */
 
 import type { ReactNode } from "react";
-import { useEffect } from "react";
+import { useRef, useEffect } from "react";
 import TopBar from "@/components/design-system/TopBar";
+import BottomUtilityBar from "@/components/design-system/BottomUtilityBar";
 import ConciergeDrawer from "./ConciergeDrawer";
-import { useConversationStore } from "@/lib/store";
-import { useTheme } from "@/lib/useTheme";
 import type { TabKey } from "@/components/design-system/TabNav";
 
 // ---------------------------------------------------------------------------
@@ -31,12 +30,23 @@ import type { TabKey } from "@/components/design-system/TabNav";
 interface ConciergeLayoutProps {
   currentTab: TabKey;
   children: ReactNode;
-  /** Pass `true` when the current user is an owner (unlocks gated tabs). */
+  /** Pass true when the current user is an owner (unlocks gated tabs). */
   isOwner?: boolean;
-  /** Current lifecycle stage for the dot indicator on TabNav. */
+  /** @deprecated kept for compat */
   currentStage?: string;
-  /** When true, shows the EV wordmark in TopBar. */
+  /** @deprecated kept for compat — whole app is dark now */
   evTheme?: boolean;
+  /** When true, the drawer starts open (e.g. concierge route). */
+  drawerOpen?: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// Drawer API ref type
+// ---------------------------------------------------------------------------
+
+interface DrawerApi {
+  open: () => void;
+  triggerVoice: () => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -46,69 +56,58 @@ interface ConciergeLayoutProps {
 export default function ConciergeLayout({
   currentTab,
   children,
-  isOwner = false,
-  currentStage,
-  evTheme: evThemeProp = false,
+  drawerOpen = false,
 }: ConciergeLayoutProps) {
-  const { visualPayload } = useConversationStore();
-  const { theme, setTheme } = useTheme();
+  const drawerApiRef = useRef<DrawerApi | null>(null);
 
-  // EV theme switching: sniff powertrain from visual payload
+  const isAdmin = currentTab === "admin";
+
+  // Listen for the custom event fired by the Explore CTA pill
   useEffect(() => {
-    if (visualPayload?.type === "model_card") {
-      const powertrain = (visualPayload.data as { powertrain?: string })
-        ?.powertrain ?? "";
-      const isEv =
-        powertrain.toUpperCase() === "EV" ||
-        powertrain.toLowerCase().includes("electric");
-      setTheme(isEv ? "ev" : "default");
+    function onOpenConcierge() {
+      drawerApiRef.current?.open();
     }
-  }, [visualPayload, setTheme]);
+    window.addEventListener("tata:open-concierge", onOpenConcierge);
+    return () => window.removeEventListener("tata:open-concierge", onOpenConcierge);
+  }, []);
 
-  const isEv = theme === "ev" || evThemeProp;
+  function handleMicPress() {
+    drawerApiRef.current?.triggerVoice();
+  }
+
+  function handleChatPress() {
+    drawerApiRef.current?.open();
+  }
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
-      {/* TopBar with tab navigation */}
-      <TopBar
-        pageTitle="Sales Concierge"
-        showTabs
-        currentStage={currentStage}
-        isOwner={isOwner}
-        evTheme={isEv}
-      />
+    <div
+      className="min-h-screen bg-background flex flex-col"
+      style={{ paddingBottom: isAdmin ? 0 : "56px" }}
+    >
+      {/* TopBar */}
+      <TopBar adminNav={isAdmin} adminActiveLink="dashboard" />
 
-      {/* Page content + drawer grid */}
-      <div className="flex-1 flex overflow-hidden">
-        {/* Main content */}
-        <main className="flex-1 overflow-y-auto min-w-0">
-          {children}
-        </main>
+      {/* Page content — full width */}
+      <main className="flex-1 overflow-y-auto min-w-0">
+        {children}
+      </main>
 
-        {/* Persistent Concierge Drawer — not shown on admin */}
-        {currentTab !== "admin" && (
-          <ConciergeDrawer currentTab={currentTab} />
-        )}
-      </div>
+      {/* Concierge Drawer — not on admin */}
+      {!isAdmin && (
+        <ConciergeDrawer
+          currentTab={currentTab}
+          defaultOpen={drawerOpen}
+          onRef={(api) => { drawerApiRef.current = api; }}
+        />
+      )}
 
-      {/* Helpline footer */}
-      <footer className="border-t border-outline-variant bg-surface px-unit-lg py-unit-sm">
-        <div className="max-w-container mx-auto flex items-center justify-between text-label-mono text-on-surface-variant">
-          <span>
-            Helpline{" "}
-            <a
-              href="tel:18002098282"
-              className="text-primary hover:underline"
-              data-testid="helpline-link"
-            >
-              1800 209 8282
-            </a>
-          </span>
-          <span className="text-[10px] opacity-60">
-            Tata Motors Limited
-          </span>
-        </div>
-      </footer>
+      {/* BottomUtilityBar — not on admin */}
+      {!isAdmin && (
+        <BottomUtilityBar
+          onMicPress={handleMicPress}
+          onChatPress={handleChatPress}
+        />
+      )}
     </div>
   );
 }

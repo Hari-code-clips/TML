@@ -1,12 +1,8 @@
 "use client";
 
 /**
- * NextActionChips — the cross-sell chip row.
- *
- * Renders the 2-3 suggested follow-up actions the synthesizer attached to
- * turn.complete. Tapping a chip sends its hint_text as the next user turn,
- * so the customer can move from "I want to see the Nexon EV" → "Calculate
- * my EMI" → "Add insurance" → "Book a test drive" without typing.
+ * NextActionChips — cyan-outlined quick-action chip row.
+ * Matches screenshot 11.19.59: "Range & Charging" "Safety Features" "Test Drive"
  */
 
 import { cn } from "@/lib/cn";
@@ -41,12 +37,12 @@ export default function NextActionChips({
           data-testid="next-action-chip"
           className={cn(
             "px-unit-md py-[6px] rounded-full",
-            "font-mono text-label-mono uppercase tracking-wider",
-            "border border-primary/40 bg-primary-container/50 text-on-primary-container",
-            "hover:bg-primary-container hover:border-primary",
+            "font-mono text-label-mono tracking-wider",
+            "border border-primary text-primary bg-primary/10",
+            "hover:bg-primary hover:text-on-primary",
             "focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 outline-none",
             "transition-colors duration-150",
-            disabled && "opacity-50 cursor-not-allowed",
+            disabled && "opacity-40 cursor-not-allowed pointer-events-none",
           )}
         >
           {action.label}

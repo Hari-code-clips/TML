@@ -7,6 +7,7 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+    color-scheme: dark;
   }
 
   body {
@@ -19,9 +20,24 @@
     box-sizing: border-box;
   }
 
-  /* Remove default margin */
   * {
     margin: 0;
+  }
+
+  /* Scrollbar styling — subtle dark */
+  ::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #3A4A53;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #67E8F9;
   }
 
   /* Respect reduced-motion preference — instant transitions */
@@ -31,6 +47,15 @@
       transition-duration: 0.01ms !important;
     }
   }
+}
+
+/* Utility: hide scrollbar visually but keep scrollable */
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
 }
 
 @keyframes bubbleIn {
@@ -55,4 +80,14 @@
 
 @keyframes spin {
   to { transform: rotate(360deg); }
+}
+
+@keyframes slideInRight {
+  from { transform: translateX(100%); opacity: 0; }
+  to   { transform: translateX(0);    opacity: 1; }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
 }

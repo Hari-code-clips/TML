@@ -140,23 +140,23 @@ describe("TabNav", () => {
 // ---------------------------------------------------------------------------
 
 describe("ConciergeDrawer", () => {
-  it("renders in collapsed state by default", async () => {
+  it("renders floating chat button in collapsed state by default", async () => {
     const { default: ConciergeDrawer } = await import(
       "@/components/concierge/ConciergeDrawer"
     );
     render(<ConciergeDrawer currentTab="explore" />);
-    // Hidden on mobile, visible on lg+ — check data-testid
-    const collapsed = screen.getByTestId("concierge-drawer-collapsed");
-    expect(collapsed).toBeInTheDocument();
+    // New design: collapsed state shows a floating button (not a 56px rail)
+    const floatingBtn = screen.getByTestId("concierge-floating-btn");
+    expect(floatingBtn).toBeInTheDocument();
   });
 
-  it("expands when clicked", async () => {
+  it("expands when floating button is clicked", async () => {
     const { default: ConciergeDrawer } = await import(
       "@/components/concierge/ConciergeDrawer"
     );
     render(<ConciergeDrawer currentTab="explore" />);
-    const collapsed = screen.getByTestId("concierge-drawer-collapsed");
-    fireEvent.click(collapsed);
+    const floatingBtn = screen.getByTestId("concierge-floating-btn");
+    fireEvent.click(floatingBtn);
     expect(screen.getByTestId("concierge-drawer-expanded")).toBeInTheDocument();
   });
 
@@ -166,10 +166,11 @@ describe("ConciergeDrawer", () => {
     );
     render(<ConciergeDrawer currentTab="explore" />);
     // Expand first
-    fireEvent.click(screen.getByTestId("concierge-drawer-collapsed"));
+    fireEvent.click(screen.getByTestId("concierge-floating-btn"));
     // Now collapse
     fireEvent.click(screen.getByTestId("concierge-drawer-close"));
-    expect(screen.getByTestId("concierge-drawer-collapsed")).toBeInTheDocument();
+    // Should be back to floating button
+    expect(screen.getByTestId("concierge-floating-btn")).toBeInTheDocument();
   });
 
   it("renders transcript region when expanded", async () => {
@@ -177,7 +178,7 @@ describe("ConciergeDrawer", () => {
       "@/components/concierge/ConciergeDrawer"
     );
     render(<ConciergeDrawer currentTab="quote" />);
-    fireEvent.click(screen.getByTestId("concierge-drawer-collapsed"));
+    fireEvent.click(screen.getByTestId("concierge-floating-btn"));
     expect(screen.getByTestId("transcript-region")).toBeInTheDocument();
   });
 });

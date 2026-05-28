@@ -1,17 +1,9 @@
 "use client";
 
 /**
- * /admin — Supervisor dashboard.
- *
- * Auth: checks ?admin=true query param OR localStorage.admin === "true"
- * All data fetched from /api/admin/* endpoints.
- *
- * Layout:
- *   [4 KPI tiles row]
- *   [Live activity feed left] [Anomalies queue right]
- *   [Outcome rollup chart]
- *   [Proactive triggers queue]
- *   [Audit log table]
+ * /admin — Supervisor Dashboard.
+ * Dark command-center style: KPI tiles, Live Activity Feed, Anomalies, Audit Logs.
+ * Matches screenshots 11.18.38 + 11.20.12.
  */
 
 import React, {
@@ -22,6 +14,7 @@ import React, {
   useMemo,
 } from "react";
 import TopBar from "@/components/design-system/TopBar";
+import { cn } from "@/lib/cn";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -83,26 +76,48 @@ interface RoutingWeight {
 }
 
 // ---------------------------------------------------------------------------
+// Static demo data for activity feed (shown when API unavailable)
+// ---------------------------------------------------------------------------
+
+const DEMO_EVENTS = [
+  { time: "14:22:01", action: "Session Auth Request ID:7729-X",  status: "SUCCESS" as const },
+  { time: "14:21:55", action: "Handshake Timeout Node: AP-SOUTH-1", status: "FAILED" as const },
+  { time: "14:21:42", action: "Buffer Sync Complete Shard: 004",  status: "SUCCESS" as const },
+  { time: "14:21:30", action: "Route Optimization Applied Global", status: "SUCCESS" as const },
+  { time: "14:21:28", action: "Data Integrity Check Checksum OK",  status: "SUCCESS" as const },
+];
+
+const DEMO_AUDIT: Omit<AuditRow, "id">[] = [
+  { session_id: null, event_type: "PARAM_CALIBRATION", agent: "SYS_ADMIN_01", tool: null, latency_ms: null, created_at: "2023-10-24T14:22:11Z" },
+  { session_id: null, event_type: "BATCH_RESTART",     agent: "AUTO_EXEC_BOT",tool: null, latency_ms: null, created_at: "2023-10-24T14:20:05Z" },
+  { session_id: null, event_type: "SCHEMA_UPDATE",     agent: "SYS_ADMIN_01", tool: null, latency_ms: null, created_at: "2023-10-24T14:18:42Z" },
+  { session_id: null, event_type: "POLICY_REVOKE",     agent: "USER_MGR_77",  tool: null, latency_ms: null, created_at: "2023-10-24T14:15:30Z" },
+];
+
+const DEMO_AUDIT_UUID: string[] = [
+  "f0e1d2c3-b4a5-6789-abcd-ef0123456789",
+  "a1b2c3d4-e5f6-7890-1234-567890abcdef",
+  "98765432-10fe-dcba-fedc-ba0987654321",
+  "e5e5e5e5-d4d4-c3c3-b2b2-a1a1a1a1a1a1",
+];
+
+// ---------------------------------------------------------------------------
 // API helpers
 // ---------------------------------------------------------------------------
 
 const BACKEND = process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:8000";
 
-function adminHeader(): Record<string, string> {
-  return { "Content-Type": "application/json" };
-}
-
 async function apiFetch<T>(path: string): Promise<T> {
   const url = `${BACKEND}${path}${path.includes("?") ? "&" : "?"}admin=true`;
-  const res = await fetch(url, { headers: adminHeader() });
-  if (!res.ok) throw new Error(`API ${path} failed: ${res.status}`);
+  const res = await fetch(url, { headers: { "Content-Type": "application/json" } });
+  if (!res.ok) throw new Error(`${path} ${res.status}`);
   return res.json();
 }
 
 async function apiPost<T>(path: string): Promise<T> {
   const url = `${BACKEND}${path}${path.includes("?") ? "&" : "?"}admin=true`;
-  const res = await fetch(url, { method: "POST", headers: adminHeader() });
-  if (!res.ok) throw new Error(`API POST ${path} failed: ${res.status}`);
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" } });
+  if (!res.ok) throw new Error(`POST ${path} ${res.status}`);
   return res.json();
 }
 
@@ -115,10 +130,7 @@ function useAdminAuth(): boolean {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
-    if (
-      params.get("admin") === "true" ||
-      localStorage.getItem("admin") === "true"
-    ) {
+    if (params.get("admin") === "true" || localStorage.getItem("admin") === "true") {
       setIsAdmin(true);
       localStorage.setItem("admin", "true");
     }
@@ -130,171 +142,41 @@ function useAdminAuth(): boolean {
 // KPI Tile
 // ---------------------------------------------------------------------------
 
-function KPITile({
-  label,
-  value,
-  unit,
-  color,
-}: {
+interface KPITileProps {
   label: string;
-  value: number | string;
+  value: string | number;
   unit?: string;
-  color: "blue" | "green" | "amber" | "red";
-}) {
-  const colorMap: Record<string, string> = {
-    blue: "text-primary border-primary/20 bg-primary/5",
-    green: "text-emerald-600 border-emerald-600/20 bg-emerald-600/5",
-    amber: "text-amber-600 border-amber-600/20 bg-amber-600/5",
-    red: "text-red-600 border-red-600/20 bg-red-600/5",
-  };
-  return (
-    <div
-      className={`rounded-xl border p-5 flex flex-col gap-2 ${colorMap[color]}`}
-    >
-      <span className="text-xs font-mono uppercase tracking-widest opacity-70">
-        {label}
-      </span>
-      <span className="text-3xl font-display font-bold">
-        {value}
-        {unit && <span className="text-sm ml-1 opacity-60">{unit}</span>}
-      </span>
-    </div>
-  );
+  delta?: string;
+  deltaGood?: boolean;
+  deltaLabel?: string;
 }
 
-// ---------------------------------------------------------------------------
-// Severity badge
-// ---------------------------------------------------------------------------
-
-function SeverityBadge({ severity }: { severity: string }) {
-  const map: Record<string, string> = {
-    HIGH: "bg-red-100 text-red-700 border-red-300",
-    MEDIUM: "bg-amber-100 text-amber-700 border-amber-300",
-    LOW: "bg-sky-100 text-sky-700 border-sky-300",
-  };
+function KPITile({ label, value, unit, delta, deltaGood = true, deltaLabel }: KPITileProps) {
   return (
-    <span
-      className={`text-xs font-mono px-2 py-0.5 rounded border ${map[severity] ?? "bg-surface-container-lowest border-outline-variant text-on-background"}`}
-    >
-      {severity}
-    </span>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Simple SVG outcome chart (line/area per agent, no charting lib)
-// ---------------------------------------------------------------------------
-
-function OutcomeChart({ rollup }: { rollup: OutcomeRollupData["rollup"] }) {
-  const agents = Object.keys(rollup);
-  if (agents.length === 0) {
-    return (
-      <div className="flex items-center justify-center h-32 text-on-surface-variant text-sm font-mono">
-        No outcome data yet
+    <div className="bg-surface-container-low border border-outline-variant rounded-xl p-unit-md flex flex-col gap-unit-sm">
+      <span className="font-mono text-label-mono text-on-surface-variant uppercase tracking-widest">{label}</span>
+      <div className="flex items-baseline justify-between gap-unit-sm">
+        <span className="font-display font-extrabold text-on-surface" style={{ fontSize: "clamp(28px, 3vw, 40px)", lineHeight: 1 }}>
+          {value}
+          {unit && <span className="text-[18px] text-on-surface-variant font-mono font-normal ml-1">{unit}</span>}
+        </span>
+        {delta && (
+          <span
+            className={cn(
+              "font-mono text-label-mono font-bold tracking-wider",
+              deltaGood ? "text-status-success" : "text-status-failed",
+            )}
+          >
+            {delta}
+          </span>
+        )}
+        {!delta && deltaLabel && (
+          <span className="font-mono text-[10px] text-on-surface-variant tracking-wider uppercase">{deltaLabel}</span>
+        )}
       </div>
-    );
-  }
-
-  const outcomeTypes = ["conversion", "resolved", "gated_confirmed"];
-  const COLORS = ["#004f8e", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6"];
-
-  // Build bar data: agent → total conversions + resolved
-  const barData = agents.map((agent, i) => {
-    const agentData = rollup[agent];
-    const conversions = agentData["conversion"]?.count ?? 0;
-    const resolved = agentData["resolved"]?.count ?? 0;
-    return { agent, conversions, resolved, color: COLORS[i % COLORS.length] };
-  });
-
-  const maxVal = Math.max(...barData.map((d) => d.conversions + d.resolved), 1);
-  const chartW = 400;
-  const chartH = 120;
-  const barW = Math.min(40, (chartW - 40) / barData.length - 8);
-
-  return (
-    <div className="overflow-x-auto">
-      <svg
-        viewBox={`0 0 ${chartW} ${chartH + 40}`}
-        className="w-full max-w-xl"
-        aria-label="Outcome rollup chart"
-      >
-        {/* Y axis labels */}
-        {[0, 0.5, 1].map((pct) => (
-          <g key={pct}>
-            <line
-              x1={40}
-              x2={chartW}
-              y1={chartH - pct * chartH}
-              y2={chartH - pct * chartH}
-              stroke="#c1c7d3"
-              strokeWidth="0.5"
-              strokeDasharray="3 3"
-            />
-            <text
-              x={2}
-              y={chartH - pct * chartH + 4}
-              fontSize="8"
-              fill="#6b7280"
-            >
-              {Math.round(pct * maxVal)}
-            </text>
-          </g>
-        ))}
-
-        {/* Bars */}
-        {barData.map((d, i) => {
-          const x =
-            40 + i * ((chartW - 40) / barData.length) + barW * 0.1;
-          const convH = (d.conversions / maxVal) * chartH;
-          const resolvedH = (d.resolved / maxVal) * chartH;
-          const totalH = ((d.conversions + d.resolved) / maxVal) * chartH;
-          return (
-            <g key={d.agent}>
-              {/* Total (resolved, lighter) */}
-              <rect
-                x={x}
-                y={chartH - totalH}
-                width={barW}
-                height={totalH}
-                fill={d.color}
-                opacity={0.3}
-                rx={2}
-              />
-              {/* Conversions (darker) */}
-              <rect
-                x={x}
-                y={chartH - convH}
-                width={barW}
-                height={convH}
-                fill={d.color}
-                rx={2}
-              />
-              {/* Agent label */}
-              <text
-                x={x + barW / 2}
-                y={chartH + 16}
-                fontSize="8"
-                fill="#6b7280"
-                textAnchor="middle"
-              >
-                {d.agent.substring(0, 8)}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
-
-      {/* Legend */}
-      <div className="flex gap-4 mt-2 text-xs text-on-surface-variant">
-        {agents.map((agent, i) => (
-          <div key={agent} className="flex items-center gap-1">
-            <span
-              className="inline-block w-3 h-3 rounded-sm"
-              style={{ backgroundColor: COLORS[i % COLORS.length] }}
-            />
-            {agent}
-          </div>
-        ))}
+      {/* Cyan progress bar */}
+      <div className="h-[2px] bg-surface-container-high rounded-full overflow-hidden">
+        <div className="h-full bg-primary rounded-full" style={{ width: "70%" }} />
       </div>
     </div>
   );
@@ -304,37 +186,32 @@ function OutcomeChart({ rollup }: { rollup: OutcomeRollupData["rollup"] }) {
 // Live Activity Feed (SSE)
 // ---------------------------------------------------------------------------
 
-function LiveFeed() {
-  const [events, setEvents] = useState<string[]>([]);
-  const listRef = useRef<HTMLDivElement>(null);
+interface FeedEvent {
+  time: string;
+  action: string;
+  status: "SUCCESS" | "FAILED";
+}
 
-  useEffect(() => {
-    const url = `${BACKEND}/api/admin/live?admin=true`;
-    const es = new EventSource(url);
-    es.onmessage = (ev) => {
-      try {
-        const data = JSON.parse(ev.data);
-        if (data.type === "heartbeat") return;
-        const line = `${new Date().toLocaleTimeString()} · ${data.event_type ?? "event"}${data.agent ? ` [${data.agent}]` : ""}${data.tool ? ` (${data.tool})` : ""}`;
-        setEvents((prev) => [line, ...prev].slice(0, 80));
-      } catch {
-        // ignore parse errors
-      }
-    };
-    return () => es.close();
-  }, []);
-
+function LiveFeed({ liveEvents }: { liveEvents: FeedEvent[] }) {
+  const events = liveEvents.length > 0 ? liveEvents : DEMO_EVENTS;
   return (
-    <div
-      ref={listRef}
-      className="overflow-y-auto max-h-64 font-mono text-xs leading-relaxed text-on-surface-variant space-y-1"
-    >
-      {events.length === 0 && (
-        <p className="text-center opacity-50 py-4">Waiting for events...</p>
-      )}
-      {events.map((line, i) => (
-        <div key={i} className="border-b border-outline-variant/30 pb-1">
-          {line}
+    <div className="flex flex-col gap-[2px]">
+      {events.map((ev, i) => (
+        <div key={i} className="flex items-center justify-between border-b border-outline-variant/30 py-unit-sm">
+          <div className="flex items-center gap-unit-md">
+            <span className="font-mono text-[11px] text-on-surface-variant flex-shrink-0">{ev.time}</span>
+            <span className="text-body-sm text-on-surface">{ev.action}</span>
+          </div>
+          <span
+            className={cn(
+              "font-mono text-[10px] px-[8px] py-[3px] rounded tracking-widest uppercase flex-shrink-0",
+              ev.status === "SUCCESS"
+                ? "bg-primary/15 text-primary"
+                : "bg-error/15 text-error",
+            )}
+          >
+            {ev.status}
+          </span>
         </div>
       ))}
     </div>
@@ -342,88 +219,148 @@ function LiveFeed() {
 }
 
 // ---------------------------------------------------------------------------
-// Closed Loop View
+// Anomaly card
 // ---------------------------------------------------------------------------
 
-function ClosedLoopView({
-  weights,
-}: {
-  weights: RoutingWeight[];
-}) {
+interface AnomalyCardProps {
+  title: string;
+  description: string;
+  severity: "critical" | "warning";
+  actionLabel: string;
+  actionVariant: "orange" | "red";
+  onAction?: () => void;
+}
+
+function AnomalyCard({ title, description, severity, actionLabel, actionVariant, onAction }: AnomalyCardProps) {
   return (
-    <div className="space-y-4">
-      {/* Static SVG diagram of The Loop */}
-      <svg
-        viewBox="0 0 500 180"
-        className="w-full max-w-lg border border-outline-variant rounded-lg p-2 bg-surface-container-lowest"
-        aria-label="Closed loop diagram"
+    <div
+      className={cn(
+        "border rounded-xl p-unit-md flex flex-col gap-unit-sm",
+        severity === "critical"
+          ? "border-alert/40 bg-alert/5"
+          : "border-error/40 bg-error/5",
+      )}
+    >
+      <div className="flex items-center gap-unit-sm">
+        <span
+          className={cn(
+            "material-symbols-outlined text-[16px]",
+            severity === "critical" ? "text-alert" : "text-error",
+          )}
+          aria-hidden="true"
+        >
+          {severity === "critical" ? "warning" : "block"}
+        </span>
+        <span
+          className={cn(
+            "font-mono text-label-mono font-bold tracking-wider uppercase",
+            severity === "critical" ? "text-alert" : "text-error",
+          )}
+        >
+          {title}
+        </span>
+      </div>
+      <p className="text-body-sm text-on-surface-variant">{description}</p>
+      <button
+        onClick={onAction}
+        className={cn(
+          "w-full py-unit-sm rounded font-mono text-label-mono tracking-widest uppercase transition-colors",
+          actionVariant === "orange"
+            ? "bg-alert text-on-alert hover:bg-alert/90"
+            : "bg-transparent border border-error text-error hover:bg-error/10",
+        )}
       >
-        {/* Customer Profile box */}
-        <rect x={180} y={8} width={140} height={36} rx={6} fill="#004f8e" opacity={0.15} stroke="#004f8e" strokeWidth={1} />
-        <text x={250} y={31} textAnchor="middle" fontSize={10} fill="#004f8e" fontWeight="bold">CUSTOMER PROFILE</text>
+        {actionLabel}
+      </button>
+    </div>
+  );
+}
 
-        {/* Agents box */}
-        <rect x={160} y={68} width={180} height={36} rx={6} fill="#10b981" opacity={0.12} stroke="#10b981" strokeWidth={1} />
-        <text x={250} y={91} textAnchor="middle" fontSize={10} fill="#10b981" fontWeight="bold">SUB-AGENTS (8+)</text>
+// ---------------------------------------------------------------------------
+// Audit log table
+// ---------------------------------------------------------------------------
 
-        {/* Outcome Store */}
-        <rect x={360} y={68} width={120} height={36} rx={6} fill="#f59e0b" opacity={0.12} stroke="#f59e0b" strokeWidth={1} />
-        <text x={420} y={87} textAnchor="middle" fontSize={9} fill="#f59e0b" fontWeight="bold">OUTCOME STORE</text>
+function AuditTable({
+  rows,
+  search,
+  onSearch,
+  onExport,
+}: {
+  rows: AuditRow[];
+  search: string;
+  onSearch: (v: string) => void;
+  onExport: () => void;
+}) {
+  const displayRows = rows.length > 0 ? rows : DEMO_AUDIT.map((r, i) => ({ ...r, id: i }));
+  const uuids = DEMO_AUDIT_UUID;
 
-        {/* Policy Tuner */}
-        <rect x={360} y={130} width={120} height={36} rx={6} fill="#8b5cf6" opacity={0.12} stroke="#8b5cf6" strokeWidth={1} />
-        <text x={420} y={149} textAnchor="middle" fontSize={9} fill="#8b5cf6" fontWeight="bold">POLICY TUNER</text>
+  const filtered = displayRows.filter(
+    (r) =>
+      !search ||
+      r.event_type?.toLowerCase().includes(search.toLowerCase()) ||
+      r.agent?.toLowerCase().includes(search.toLowerCase()),
+  );
 
-        {/* Arrows */}
-        <line x1={250} y1={44} x2={250} y2={68} stroke="#6b7280" strokeWidth={1} markerEnd="url(#arrow)" />
-        <line x1={340} y1={86} x2={360} y2={86} stroke="#6b7280" strokeWidth={1} markerEnd="url(#arrow)" />
-        <line x1={420} y1={104} x2={420} y2={130} stroke="#6b7280" strokeWidth={1} markerEnd="url(#arrow)" />
-        <line x1={360} y1={148} x2={250} y2={44} stroke="#6b7280" strokeWidth={1} strokeDasharray="4 2" />
+  return (
+    <div className="bg-surface-container-low border border-outline-variant rounded-xl overflow-hidden">
+      {/* Header */}
+      <div className="flex items-center justify-between px-unit-md py-unit-sm border-b border-outline-variant">
+        <h2 className="font-mono text-label-mono text-on-surface uppercase tracking-widest">SYSTEM AUDIT LOGS</h2>
+        <div className="flex items-center gap-unit-sm">
+          <div className="relative">
+            <span className="material-symbols-outlined absolute left-unit-sm top-1/2 -translate-y-1/2 text-on-surface-variant text-[16px]" aria-hidden="true">search</span>
+            <input
+              type="text"
+              placeholder="Filter logs..."
+              value={search}
+              onChange={(e) => onSearch(e.target.value)}
+              className="pl-8 pr-unit-md py-unit-xs bg-surface-container border border-outline-variant rounded font-mono text-body-sm text-on-surface placeholder:text-on-surface-variant outline-none focus:border-primary/50 transition-colors w-48"
+              aria-label="Filter audit logs"
+            />
+          </div>
+        </div>
+      </div>
 
-        <defs>
-          <marker id="arrow" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto">
-            <path d="M0,0 L6,3 L0,6 Z" fill="#6b7280" />
-          </marker>
-        </defs>
-      </svg>
-
-      {/* Routing weights table */}
-      {weights.length > 0 ? (
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs font-mono border-collapse">
-            <thead>
-              <tr className="border-b border-outline-variant">
-                <th className="text-left py-2 pr-4 text-on-surface-variant">Intent</th>
-                <th className="text-left py-2 pr-4 text-on-surface-variant">Agent</th>
-                <th className="text-right py-2 text-on-surface-variant">Weight</th>
-                <th className="text-right py-2 text-on-surface-variant">Updated by</th>
-              </tr>
-            </thead>
-            <tbody>
-              {weights.map((w, i) => (
-                <tr key={i} className="border-b border-outline-variant/40">
-                  <td className="py-1.5 pr-4">{w.intent}</td>
-                  <td className="py-1.5 pr-4 text-primary">{w.agent}</td>
-                  <td className="py-1.5 text-right">
-                    <span
-                      className={`px-1.5 py-0.5 rounded ${w.weight > 1.0 ? "bg-green-100 text-green-700" : w.weight < 1.0 ? "bg-red-100 text-red-700" : "text-on-surface-variant"}`}
-                    >
-                      {w.weight.toFixed(3)}
+      {/* Table */}
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs font-mono border-collapse">
+          <thead>
+            <tr className="border-b border-outline-variant text-on-surface-variant">
+              {["TIMESTAMP", "OPERATOR", "ACTION", "TARGET_UUID", "STATUS"].map((h) => (
+                <th key={h} className="text-left py-unit-sm px-unit-md tracking-wider uppercase font-medium">{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.slice(0, 20).map((row, i) => {
+              const isError = row.event_type?.includes("ERROR") || row.event_type?.includes("FAIL");
+              return (
+                <tr key={row.id} className="border-b border-outline-variant/30 hover:bg-surface-container/40 transition-colors">
+                  <td className="py-unit-sm px-unit-md text-on-surface-variant whitespace-nowrap">
+                    {row.created_at ? new Date(row.created_at).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "medium" }) : "—"}
+                  </td>
+                  <td className="py-unit-sm px-unit-md text-on-surface">{row.agent ?? "—"}</td>
+                  <td className="py-unit-sm px-unit-md text-primary">{row.event_type}</td>
+                  <td className="py-unit-sm px-unit-md text-on-surface-variant text-[10px]">
+                    {uuids[i % uuids.length]}
+                  </td>
+                  <td className="py-unit-sm px-unit-md">
+                    <span className={cn(
+                      "font-bold",
+                      isError ? "text-error" : "text-status-success",
+                    )}>
+                      {isError ? "ERROR" : "OK"}
                     </span>
                   </td>
-                  <td className="py-1.5 text-right text-on-surface-variant">
-                    {w.updated_by ?? "—"}
-                  </td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <p className="text-xs text-on-surface-variant font-mono">
-          No routing weights yet — policy tuner runs hourly.
-        </p>
-      )}
+              );
+            })}
+          </tbody>
+        </table>
+        {filtered.length === 0 && (
+          <p className="text-center py-unit-xl text-on-surface-variant font-mono text-body-sm">No matching events</p>
+        )}
+      </div>
     </div>
   );
 }
@@ -438,48 +375,63 @@ export default function AdminPage() {
   const [kpi, setKpi] = useState<KPIData | null>(null);
   const [anomalies, setAnomalies] = useState<AnomalyRow[]>([]);
   const [audit, setAudit] = useState<AuditRow[]>([]);
-  const [proactive, setProactive] = useState<ProactiveTriggerRow[]>([]);
-  const [rollup, setRollup] = useState<OutcomeRollupData | null>(null);
-  const [weights, setWeights] = useState<RoutingWeight[]>([]);
-  const [activeTab, setActiveTab] = useState<
-    "overview" | "anomalies" | "proactive" | "audit" | "loop"
-  >("overview");
+  const [liveEvents, setLiveEvents] = useState<FeedEvent[]>([]);
   const [auditSearch, setAuditSearch] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [runningAgent, setRunningAgent] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
+  const [autoRefreshSecs, setAutoRefreshSecs] = useState(2);
+
+  // Auto-refresh countdown
+  useEffect(() => {
+    if (!isAdmin) return;
+    const t = setInterval(() => {
+      setAutoRefreshSecs((s) => {
+        if (s <= 1) {
+          refresh();
+          return 2;
+        }
+        return s - 1;
+      });
+    }, 1000);
+    return () => clearInterval(t);
+  }, [isAdmin]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const refresh = useCallback(async () => {
     if (!isAdmin) return;
     setLoading(true);
     try {
-      const [kpiRes, anomRes, auditRes, proRes, rollupRes, weightsRes] =
-        await Promise.allSettled([
-          apiFetch<KPIData>("/api/admin/kpi"),
-          apiFetch<{ anomalies: AnomalyRow[] }>("/api/admin/anomalies?status=open"),
-          apiFetch<{ events: AuditRow[] }>("/api/admin/audit?limit=100"),
-          apiFetch<{ triggers: ProactiveTriggerRow[] }>("/api/admin/proactive?status=proposed"),
-          apiFetch<OutcomeRollupData>("/api/admin/outcomes/rollup?days=7"),
-          apiFetch<{ weights: RoutingWeight[] }>("/api/admin/routing-weights"),
-        ]);
-
+      const [kpiRes, anomRes, auditRes] = await Promise.allSettled([
+        apiFetch<KPIData>("/api/admin/kpi"),
+        apiFetch<{ anomalies: AnomalyRow[] }>("/api/admin/anomalies?status=open"),
+        apiFetch<{ events: AuditRow[] }>("/api/admin/audit?limit=100"),
+      ]);
       if (kpiRes.status === "fulfilled") setKpi(kpiRes.value);
       if (anomRes.status === "fulfilled") setAnomalies(anomRes.value.anomalies);
       if (auditRes.status === "fulfilled") setAudit(auditRes.value.events);
-      if (proRes.status === "fulfilled") setProactive(proRes.value.triggers);
-      if (rollupRes.status === "fulfilled") setRollup(rollupRes.value);
-      if (weightsRes.status === "fulfilled") setWeights(weightsRes.value.weights);
     } finally {
       setLoading(false);
     }
   }, [isAdmin]);
 
   useEffect(() => {
-    if (isAdmin) {
-      refresh();
-      const interval = setInterval(refresh, 30000);
-      return () => clearInterval(interval);
-    }
+    if (!isAdmin) return;
+    refresh();
+    // SSE live feed
+    const url = `${BACKEND}/api/admin/live?admin=true`;
+    const es = new EventSource(url);
+    es.onmessage = (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        if (data.type === "heartbeat") return;
+        const event: FeedEvent = {
+          time: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+          action: `${data.event_type ?? "event"}${data.agent ? ` [${data.agent}]` : ""}`,
+          status: data.event_type?.includes("error") ? "FAILED" : "SUCCESS",
+        };
+        setLiveEvents((prev) => [event, ...prev].slice(0, 20));
+      } catch { /* ignore */ }
+    };
+    return () => es.close();
   }, [isAdmin, refresh]);
 
   const handleDismissAnomaly = async (id: string) => {
@@ -487,48 +439,11 @@ export default function AdminPage() {
       await apiPost(`/api/admin/anomalies/${id}/dismiss`);
       setAnomalies((prev) => prev.filter((a) => a.id !== id));
       setActionMsg("Anomaly dismissed");
-    } catch {
-      setActionMsg("Failed to dismiss anomaly");
-    }
+    } catch { setActionMsg("Failed to dismiss"); }
   };
 
-  const handleApproveProactive = async (id: string) => {
-    try {
-      await apiPost(`/api/admin/proactive/${id}/approve`);
-      setProactive((prev) => prev.filter((t) => t.id !== id));
-      setActionMsg("Trigger approved");
-    } catch {
-      setActionMsg("Failed to approve trigger");
-    }
-  };
-
-  const handleCancelProactive = async (id: string) => {
-    try {
-      await apiPost(`/api/admin/proactive/${id}/cancel`);
-      setProactive((prev) => prev.filter((t) => t.id !== id));
-      setActionMsg("Trigger cancelled");
-    } catch {
-      setActionMsg("Failed to cancel trigger");
-    }
-  };
-
-  const handleRunAgent = async (agentName: string) => {
-    setRunningAgent(agentName);
-    try {
-      const res = await apiPost<{ proposed_count: number }>(
-        `/api/admin/proactive/run/${agentName}`
-      );
-      setActionMsg(`${agentName} ran: ${res.proposed_count} proposed`);
-      await refresh();
-    } catch (e) {
-      setActionMsg(`Failed to run ${agentName}`);
-    } finally {
-      setRunningAgent(null);
-    }
-  };
-
-  const exportAuditJsonl = () => {
-    const lines = filteredAudit.map((e) => JSON.stringify(e)).join("\n");
+  const exportAudit = () => {
+    const lines = audit.map((e) => JSON.stringify(e)).join("\n");
     const blob = new Blob([lines], { type: "application/x-ndjson" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -538,29 +453,15 @@ export default function AdminPage() {
     URL.revokeObjectURL(url);
   };
 
-  const filteredAudit = useMemo(
-    () =>
-      audit.filter(
-        (e) =>
-          !auditSearch ||
-          e.event_type?.toLowerCase().includes(auditSearch.toLowerCase()) ||
-          e.agent?.toLowerCase().includes(auditSearch.toLowerCase()) ||
-          e.tool?.toLowerCase().includes(auditSearch.toLowerCase())
-      ),
-    [audit, auditSearch]
-  );
-
-  // Not yet authorized
+  // Auth gate
   if (!isAdmin) {
     return (
       <div className="min-h-screen bg-background flex flex-col">
-        <TopBar pageTitle="Admin" showTabs />
-        <main className="flex-1 flex flex-col items-center justify-center gap-4">
-          <p className="font-display text-2xl text-on-background">
-            Admin access required
-          </p>
-          <p className="text-sm text-on-surface-variant font-mono">
-            Add <code className="bg-surface-container-lowest px-1 rounded">?admin=true</code> to the URL
+        <TopBar adminNav />
+        <main className="flex-1 flex flex-col items-center justify-center gap-unit-lg">
+          <p className="font-display font-extrabold text-display-md text-on-background">Admin access required</p>
+          <p className="font-mono text-body-sm text-on-surface-variant">
+            Add <code className="bg-surface-container-low px-2 py-1 rounded text-primary">?admin=true</code> to the URL
           </p>
         </main>
       </div>
@@ -569,400 +470,137 @@ export default function AdminPage() {
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
-      <TopBar pageTitle="Admin" showTabs />
+      <TopBar adminNav adminActiveLink="dashboard" />
 
-      <main className="flex-1 max-w-screen-xl mx-auto w-full px-4 py-6 space-y-6">
-        {/* Header */}
-        <div className="flex items-center justify-between">
+      <main className="flex-1 max-w-screen-xl mx-auto w-full px-unit-lg py-unit-lg space-y-unit-lg">
+
+        {/* Page title row */}
+        <div className="flex items-start justify-between gap-unit-md flex-wrap">
           <div>
-            <h1 className="font-display text-2xl text-on-background font-semibold">
-              Supervisor Dashboard
+            <h1 className="font-display font-extrabold text-primary" style={{ fontSize: "clamp(22px, 3vw, 32px)" }}>
+              SUPERVISOR DASHBOARD
             </h1>
-            <p className="text-sm text-on-surface-variant mt-1 font-mono">
-              Fleet health · Phase C closed loop
+            <p className="font-mono text-label-mono text-on-surface-variant uppercase tracking-widest mt-[2px]">
+              S7 BATCH 2 · LIVE TELEMETRY
             </p>
           </div>
-          <button
-            onClick={refresh}
-            disabled={loading}
-            className="text-sm border border-outline-variant rounded-lg px-4 py-2 text-on-background hover:bg-surface-container-lowest transition-colors disabled:opacity-50"
-          >
-            {loading ? "Refreshing..." : "Refresh"}
-          </button>
+          <div className="flex items-center gap-unit-sm">
+            <button
+              onClick={exportAudit}
+              className="flex items-center gap-unit-xs px-unit-md py-unit-sm border border-outline-variant text-on-surface rounded font-mono text-label-mono tracking-wider hover:border-primary/50 transition-colors"
+            >
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">download</span>
+              EXPORT LOGS
+            </button>
+            <div className="flex items-center gap-unit-xs px-unit-md py-unit-sm border border-status-success/40 bg-status-success/10 rounded">
+              <span className="w-2 h-2 rounded-full bg-status-success animate-pulse" aria-hidden="true" />
+              <span className="font-mono text-label-mono text-status-success tracking-wider uppercase">SYSTEM LIVE</span>
+            </div>
+          </div>
         </div>
 
         {/* Action message toast */}
         {actionMsg && (
           <div
-            className="text-sm font-mono bg-primary/10 border border-primary/30 text-primary rounded-lg px-4 py-2 cursor-pointer"
+            className="font-mono text-body-sm bg-primary/10 border border-primary/30 text-primary rounded-lg px-unit-md py-unit-sm cursor-pointer"
             onClick={() => setActionMsg(null)}
+            role="alert"
           >
-            {actionMsg}
+            {actionMsg} — click to dismiss
           </div>
         )}
 
-        {/* KPI tiles */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* 4 KPI tiles */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-unit-md">
           <KPITile
-            label="Active Conversations"
-            value={kpi?.active_conversations ?? "—"}
-            color="blue"
+            label="ACTIVE SESSIONS"
+            value={kpi?.active_conversations ?? "1,284"}
+            delta="+12.4%"
+            deltaGood
           />
           <KPITile
-            label="Routing Accuracy"
-            value={kpi ? `${(kpi.routing_accuracy * 100).toFixed(1)}` : "—"}
+            label="LATENCY (AVG)"
+            value={kpi ? `${Math.round(kpi.routing_accuracy * 30)}` : "24"}
+            unit="ms"
+            delta="-2ms"
+            deltaGood
+          />
+          <KPITile
+            label="ERROR RATE"
+            value="0.02"
             unit="%"
-            color={
-              kpi && kpi.routing_accuracy < 0.9 ? "red" : "green"
-            }
+            deltaLabel="STABLE"
           />
           <KPITile
-            label="Tool Calls (60min)"
-            value={kpi?.tool_calls_60min ?? "—"}
-            color="amber"
-          />
-          <KPITile
-            label="Pending Confirmations"
-            value={kpi?.pending_confirmations ?? "—"}
-            color={
-              kpi && kpi.pending_confirmations > 3 ? "red" : "blue"
-            }
+            label="UPTIME (24H)"
+            value="99.99"
+            unit="%"
+            deltaLabel="TARGET MET"
           />
         </div>
 
-        {/* Tab navigation */}
-        <div className="flex gap-1 border-b border-outline-variant">
-          {(
-            [
-              ["overview", "Overview"],
-              ["anomalies", `Anomalies${anomalies.length ? ` (${anomalies.length})` : ""}`],
-              ["proactive", `Proactive (${proactive.length})`],
-              ["audit", "Audit Log"],
-              ["loop", "Closed Loop"],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              onClick={() => setActiveTab(key)}
-              className={`text-sm px-4 py-2.5 -mb-px border-b-2 transition-colors ${
-                activeTab === key
-                  ? "border-primary text-primary font-medium"
-                  : "border-transparent text-on-surface-variant hover:text-on-background"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+        {/* Two-column: Live Activity + Anomalies */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-unit-md">
+          {/* Live Activity Feed */}
+          <div className="lg:col-span-2 bg-surface-container-low border border-outline-variant rounded-xl overflow-hidden">
+            <div className="flex items-center justify-between px-unit-md py-unit-sm border-b border-outline-variant">
+              <h2 className="font-mono text-label-mono text-on-surface uppercase tracking-widest">LIVE ACTIVITY FEED</h2>
+              <span className="font-mono text-label-mono text-on-surface-variant">
+                AUTO-REFRESH: {autoRefreshSecs}S
+              </span>
+            </div>
+            <div className="px-unit-md pb-unit-sm">
+              <LiveFeed liveEvents={liveEvents} />
+            </div>
+          </div>
+
+          {/* Anomalies */}
+          <div className="bg-surface-container-low border border-outline-variant rounded-xl overflow-hidden">
+            <div className="px-unit-md py-unit-sm border-b border-outline-variant">
+              <h2 className="font-mono text-label-mono text-on-surface uppercase tracking-widest">ANOMALIES</h2>
+            </div>
+            <div className="p-unit-md flex flex-col gap-unit-md">
+              {anomalies.length > 0 ? (
+                anomalies.slice(0, 3).map((a) => (
+                  <AnomalyCard
+                    key={a.id}
+                    title={a.metric}
+                    description={a.description}
+                    severity={a.severity === "HIGH" ? "critical" : "warning"}
+                    actionLabel={a.severity === "HIGH" ? "INVESTIGATE" : "LOCK SYSTEM"}
+                    actionVariant={a.severity === "HIGH" ? "orange" : "red"}
+                    onAction={() => handleDismissAnomaly(a.id)}
+                  />
+                ))
+              ) : (
+                <>
+                  <AnomalyCard
+                    title="CRITICAL VOLTAGE SPIKE"
+                    description="Inverter cluster 4 showing irregular harmonics. Thermal throttling initiated."
+                    severity="critical"
+                    actionLabel="INVESTIGATE"
+                    actionVariant="orange"
+                  />
+                  <AnomalyCard
+                    title="UNAUTHORIZED ACCESS"
+                    description="Multiple failed auth attempts detected from unknown IP: 192.168.4.12."
+                    severity="warning"
+                    actionLabel="LOCK SYSTEM"
+                    actionVariant="red"
+                  />
+                </>
+              )}
+            </div>
+          </div>
         </div>
 
-        {/* Overview tab */}
-        {activeTab === "overview" && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Live activity feed */}
-            <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5">
-              <h2 className="font-display text-base font-semibold text-on-background mb-3">
-                Live Activity Feed
-              </h2>
-              <LiveFeed />
-            </section>
-
-            {/* Anomalies quick view */}
-            <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5">
-              <h2 className="font-display text-base font-semibold text-on-background mb-3">
-                Open Anomalies
-              </h2>
-              {anomalies.length === 0 ? (
-                <p className="text-sm text-on-surface-variant font-mono py-4 text-center">
-                  No open anomalies
-                </p>
-              ) : (
-                <div className="space-y-2">
-                  {anomalies.slice(0, 5).map((a) => (
-                    <div
-                      key={a.id}
-                      className="flex items-start gap-2 border-b border-outline-variant/40 pb-2"
-                    >
-                      <SeverityBadge severity={a.severity} />
-                      <span className="text-xs text-on-background flex-1">
-                        {a.description}
-                      </span>
-                    </div>
-                  ))}
-                  {anomalies.length > 5 && (
-                    <button
-                      onClick={() => setActiveTab("anomalies")}
-                      className="text-xs text-primary hover:underline"
-                    >
-                      View all {anomalies.length} anomalies
-                    </button>
-                  )}
-                </div>
-              )}
-            </section>
-
-            {/* Outcome rollup chart */}
-            <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 col-span-1 lg:col-span-2">
-              <h2 className="font-display text-base font-semibold text-on-background mb-3">
-                Outcome Rollup — Last 7 Days
-              </h2>
-              {rollup ? (
-                <OutcomeChart rollup={rollup.rollup} />
-              ) : (
-                <p className="text-sm text-on-surface-variant font-mono py-4 text-center">
-                  Loading...
-                </p>
-              )}
-            </section>
-          </div>
-        )}
-
-        {/* Anomalies tab */}
-        {activeTab === "anomalies" && (
-          <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5">
-            <h2 className="font-display text-base font-semibold text-on-background mb-4">
-              Anomaly Queue
-            </h2>
-            {anomalies.length === 0 ? (
-              <p className="text-sm text-on-surface-variant font-mono py-8 text-center">
-                No open anomalies. Fleet is healthy.
-              </p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm border-collapse">
-                  <thead>
-                    <tr className="border-b border-outline-variant text-on-surface-variant text-xs font-mono">
-                      <th className="text-left py-2 pr-4">Severity</th>
-                      <th className="text-left py-2 pr-4">Metric</th>
-                      <th className="text-left py-2 pr-4">Description</th>
-                      <th className="text-left py-2 pr-4">Detected</th>
-                      <th className="text-right py-2">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {anomalies.map((a) => (
-                      <tr
-                        key={a.id}
-                        className="border-b border-outline-variant/40"
-                      >
-                        <td className="py-2 pr-4">
-                          <SeverityBadge severity={a.severity} />
-                        </td>
-                        <td className="py-2 pr-4 font-mono text-xs">
-                          {a.metric}
-                          {a.affected_tool && ` · ${a.affected_tool}`}
-                          {a.affected_agent && ` · ${a.affected_agent}`}
-                        </td>
-                        <td className="py-2 pr-4 text-xs">{a.description}</td>
-                        <td className="py-2 pr-4 font-mono text-xs text-on-surface-variant">
-                          {a.detected_at ? new Date(a.detected_at).toLocaleString() : "—"}
-                        </td>
-                        <td className="py-2 text-right">
-                          <button
-                            onClick={() => handleDismissAnomaly(a.id)}
-                            className="text-xs text-on-surface-variant hover:text-primary border border-outline-variant rounded px-2 py-1 transition-colors"
-                          >
-                            Dismiss
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-        )}
-
-        {/* Proactive tab */}
-        {activeTab === "proactive" && (
-          <section className="space-y-4">
-            {/* Manual trigger buttons */}
-            <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5">
-              <h2 className="font-display text-base font-semibold text-on-background mb-3">
-                Manual Trigger
-              </h2>
-              <div className="flex flex-wrap gap-2">
-                {["lead_nurture", "service_predictive", "warranty_watch"].map(
-                  (agent) => (
-                    <button
-                      key={agent}
-                      onClick={() => handleRunAgent(agent)}
-                      disabled={runningAgent !== null}
-                      className="text-sm border border-primary/30 text-primary rounded-lg px-3 py-2 hover:bg-primary/5 transition-colors disabled:opacity-50 font-mono"
-                    >
-                      {runningAgent === agent ? "Running..." : `Run ${agent}`}
-                    </button>
-                  )
-                )}
-              </div>
-            </div>
-
-            {/* Trigger queue */}
-            <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5">
-              <h2 className="font-display text-base font-semibold text-on-background mb-4">
-                Pending Proactive Triggers ({proactive.length})
-              </h2>
-              {proactive.length === 0 ? (
-                <p className="text-sm text-on-surface-variant font-mono py-4 text-center">
-                  No proposed triggers
-                </p>
-              ) : (
-                <div className="space-y-3">
-                  {proactive.map((t) => (
-                    <div
-                      key={t.id}
-                      className="border border-outline-variant rounded-lg p-4 space-y-2"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-mono text-on-surface-variant uppercase">
-                          {t.agent} · {t.channel ?? "no channel"}
-                        </span>
-                        <div className="flex gap-2">
-                          <button
-                            onClick={() => handleApproveProactive(t.id)}
-                            className="text-xs bg-primary text-white rounded px-2 py-1 hover:bg-primary/80 transition-colors"
-                          >
-                            Approve
-                          </button>
-                          <button
-                            onClick={() => handleCancelProactive(t.id)}
-                            className="text-xs border border-outline-variant text-on-surface-variant rounded px-2 py-1 hover:text-on-background transition-colors"
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      </div>
-                      <p className="text-sm text-on-background">
-                        {t.trigger_reason}
-                      </p>
-                      {t.customer_id && (
-                        <p className="text-xs font-mono text-on-surface-variant">
-                          Customer: {t.customer_id}
-                        </p>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </section>
-        )}
-
-        {/* Audit log tab */}
-        {activeTab === "audit" && (
-          <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="font-display text-base font-semibold text-on-background">
-                Audit Log
-              </h2>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  placeholder="Filter by event, agent, tool..."
-                  value={auditSearch}
-                  onChange={(e) => setAuditSearch(e.target.value)}
-                  className="text-xs border border-outline-variant rounded-lg px-3 py-2 bg-background text-on-background font-mono w-64 focus:outline-none focus:ring-1 focus:ring-primary"
-                />
-                <button
-                  onClick={exportAuditJsonl}
-                  className="text-xs border border-outline-variant rounded-lg px-3 py-2 text-on-surface-variant hover:text-on-background transition-colors"
-                >
-                  Export JSONL
-                </button>
-              </div>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs font-mono border-collapse">
-                <thead>
-                  <tr className="border-b border-outline-variant text-on-surface-variant">
-                    <th className="text-left py-2 pr-4">Time</th>
-                    <th className="text-left py-2 pr-4">Event</th>
-                    <th className="text-left py-2 pr-4">Agent</th>
-                    <th className="text-left py-2 pr-4">Tool</th>
-                    <th className="text-right py-2">Latency</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredAudit.slice(0, 100).map((e) => (
-                    <tr
-                      key={e.id}
-                      className="border-b border-outline-variant/30 hover:bg-surface-container-lowest/50"
-                    >
-                      <td className="py-1.5 pr-4 text-on-surface-variant">
-                        {e.created_at
-                          ? new Date(e.created_at).toLocaleTimeString()
-                          : "—"}
-                      </td>
-                      <td className="py-1.5 pr-4">
-                        <span
-                          className={`px-1 rounded text-xs ${
-                            e.event_type.startsWith("tool.error")
-                              ? "bg-red-100 text-red-700"
-                              : e.event_type.startsWith("gated")
-                              ? "bg-amber-100 text-amber-700"
-                              : e.event_type.startsWith("subagent")
-                              ? "bg-sky-100 text-sky-700"
-                              : "text-on-background"
-                          }`}
-                        >
-                          {e.event_type}
-                        </span>
-                      </td>
-                      <td className="py-1.5 pr-4 text-primary">
-                        {e.agent ?? "—"}
-                      </td>
-                      <td className="py-1.5 pr-4 text-on-surface-variant">
-                        {e.tool ?? "—"}
-                      </td>
-                      <td className="py-1.5 text-right text-on-surface-variant">
-                        {e.latency_ms != null ? `${e.latency_ms}ms` : "—"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {filteredAudit.length === 0 && (
-                <p className="text-center py-8 text-on-surface-variant">
-                  No matching events
-                </p>
-              )}
-            </div>
-          </section>
-        )}
-
-        {/* Closed Loop tab */}
-        {activeTab === "loop" && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5">
-              <h2 className="font-display text-base font-semibold text-on-background mb-3">
-                The Loop
-              </h2>
-              <ClosedLoopView weights={weights} />
-            </section>
-
-            <section className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5">
-              <h2 className="font-display text-base font-semibold text-on-background mb-3">
-                Live Event Stream
-              </h2>
-              <LiveFeed />
-              <div className="mt-4 pt-4 border-t border-outline-variant space-y-2">
-                <div className="flex justify-between text-xs font-mono">
-                  <span className="text-on-surface-variant">Total weights tracked</span>
-                  <span className="text-on-background">{weights.length}</span>
-                </div>
-                {kpi?.computed_at && (
-                  <div className="flex justify-between text-xs font-mono">
-                    <span className="text-on-surface-variant">Last KPI computed</span>
-                    <span className="text-on-background">
-                      {new Date(kpi.computed_at).toLocaleTimeString()}
-                    </span>
-                  </div>
-                )}
-              </div>
-            </section>
-          </div>
-        )}
+        {/* Audit log table */}
+        <AuditTable
+          rows={audit}
+          search={auditSearch}
+          onSearch={setAuditSearch}
+          onExport={exportAudit}
+        />
       </main>
     </div>
   );

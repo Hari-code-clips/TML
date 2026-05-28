@@ -1,80 +1,123 @@
 import type { ReactNode } from "react";
 import Image from "next/image";
-import BrandStripe from "./BrandStripe";
-import TabNav from "./TabNav";
+import Link from "next/link";
 import { cn } from "@/lib/cn";
 
-// Official Tata Motors wordmark URLs from Scene7 CDN (design doc §5.1)
-const WORDMARK_ICE = "https://s7ap1.scene7.com/is/image/tatamotors/logo-new-black?$HL-50-33-D$";
-const WORDMARK_EV = "https://s7ap1.scene7.com/is/image/tatapassenger/tata-ev-logo-70x40-black";
+// Official Tata Motors wordmark from Scene7 CDN — white via CSS filter
+const WORDMARK_SRC =
+  "https://s7ap1.scene7.com/is/image/tatamotors/logo-new-black?$HL-50-33-D$";
 
 interface TopBarProps {
-  pageTitle: string;
+  /** Optional right-side slot (e.g. extra icons on admin). */
   rightSlot?: ReactNode;
   className?: string;
-  /** When true, shows the EV wordmark instead of the standard ICE wordmark. */
+  /** When true, renders DASHBOARD / ANALYTICS / FLEET admin nav links. */
+  adminNav?: boolean;
+  /** Which admin nav link is active ("dashboard" | "analytics" | "fleet"). */
+  adminActiveLink?: "dashboard" | "analytics" | "fleet";
+  /** @deprecated — kept for backward compat, ignored (whole app is dark now). */
   evTheme?: boolean;
-  /** When true, renders the TabNav below the brand strip. */
+  /** @deprecated — kept for backward compat, ignored. */
+  pageTitle?: string;
+  /** @deprecated — kept for backward compat, ignored. */
   showTabs?: boolean;
-  /** Current lifecycle stage for the stage-dot on TabNav. */
+  /** @deprecated — kept for backward compat, ignored. */
   currentStage?: string;
-  /** When true, unlocks My Vehicle + Service tabs. */
+  /** @deprecated — kept for backward compat, ignored. */
   isOwner?: boolean;
 }
 
+const ADMIN_LINKS = [
+  { key: "dashboard" as const, label: "DASHBOARD", href: "/admin?admin=true" },
+  { key: "analytics" as const, label: "ANALYTICS", href: "/admin?admin=true&tab=loop" },
+  { key: "fleet" as const, label: "FLEET", href: "/admin?admin=true&tab=proactive" },
+];
+
 export default function TopBar({
-  pageTitle,
   rightSlot,
   className,
-  evTheme = false,
-  showTabs = false,
-  currentStage,
-  isOwner = false,
+  adminNav = false,
+  adminActiveLink = "dashboard",
 }: TopBarProps) {
-  const wordmarkSrc = evTheme ? WORDMARK_EV : WORDMARK_ICE;
-  const wordmarkAlt = evTheme ? "Tata EV" : "Tata Motors";
-  // EV logo: 70x40 as specified in the asset name. ICE logo: 50x33.
-  const wordmarkWidth = evTheme ? 70 : 50;
-  const wordmarkHeight = evTheme ? 40 : 33;
-
   return (
     <header
       className={cn(
         "sticky top-0 z-50 w-full",
-        "bg-surface border-b border-outline-variant",
+        "bg-surface-container-lowest/95 backdrop-blur-sm",
+        "border-b border-outline-variant/40",
         className,
       )}
       data-testid="top-bar"
+      style={{ height: "56px" }}
     >
-      {/* Brand strip */}
-      <div className="h-16 max-w-container mx-auto px-unit-lg flex items-center justify-between">
-        {/* Left: wordmark + stripe + page title */}
-        <div className="flex items-center gap-unit-sm">
+      <div className="h-full max-w-screen-2xl mx-auto px-unit-lg flex items-center justify-between gap-unit-md">
+
+        {/* Left: Wordmark with yellow underline */}
+        <Link href="/explore" aria-label="Tata Motors home" className="flex-shrink-0 flex flex-col items-start">
           <Image
-            src={wordmarkSrc}
-            alt={wordmarkAlt}
-            width={wordmarkWidth}
-            height={wordmarkHeight}
+            src={WORDMARK_SRC}
+            alt="Tata Motors"
+            width={50}
+            height={33}
             unoptimized
             priority
             className="object-contain"
+            style={{ filter: "invert(1) brightness(2)" }}
           />
-          <BrandStripe />
-          <span className="font-display font-extrabold text-primary-container text-headline-sm tracking-tight">
-            {pageTitle}
-          </span>
-        </div>
+          {/* 2px tertiary (yellow) underline spanning full wordmark width */}
+          <span
+            className="block w-full"
+            style={{ height: "2px", backgroundColor: "#F0B100", marginTop: "1px" }}
+            aria-hidden="true"
+          />
+        </Link>
 
-        {/* Right: optional slot */}
-        {rightSlot != null && (
-          <div className="flex items-center gap-unit-sm">{rightSlot}</div>
+        {/* Center: Admin nav links (only on /admin) */}
+        {adminNav && (
+          <nav className="flex items-center gap-unit-lg" aria-label="Admin navigation">
+            {ADMIN_LINKS.map((link) => {
+              const isActive = link.key === adminActiveLink;
+              return (
+                <Link
+                  key={link.key}
+                  href={link.href}
+                  className={cn(
+                    "font-mono text-label-mono tracking-widest pb-[2px] transition-colors",
+                    isActive
+                      ? "text-primary border-b-2 border-primary"
+                      : "text-on-surface-variant hover:text-on-surface",
+                  )}
+                >
+                  {link.label}
+                </Link>
+              );
+            })}
+          </nav>
         )}
-      </div>
 
-      {/* Tab navigation — rendered below the brand strip */}
-      {showTabs && (
-        <TabNav currentStage={currentStage} isOwner={isOwner} />
-      )}
+        {/* Right: icons */}
+        <div className="flex items-center gap-unit-sm">
+          {rightSlot}
+          {/* Bell icon */}
+          <button
+            aria-label="Notifications"
+            className="w-9 h-9 flex items-center justify-center rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors"
+          >
+            <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+              notifications
+            </span>
+          </button>
+          {/* Avatar */}
+          <button
+            aria-label="Account"
+            className="w-9 h-9 flex items-center justify-center rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors"
+          >
+            <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+              account_circle
+            </span>
+          </button>
+        </div>
+      </div>
     </header>
   );
 }

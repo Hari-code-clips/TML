@@ -1,10 +1,10 @@
 /**
- * Landing / Explore page tests (Phase E — root now redirects to /explore).
+ * Landing / Explore page tests.
  *
  * Tests for:
- *   - TopBar component
+ *   - TopBar component (dark command-center redesign)
  *   - EntityBadge component
- *   - TabNav component (new in Phase E)
+ *   - TabNav component
  */
 
 import { render, screen } from "@testing-library/react";
@@ -12,7 +12,7 @@ import { describe, it, expect, vi, beforeAll } from "vitest";
 import TopBar from "@/components/design-system/TopBar";
 import EntityBadge from "@/components/design-system/EntityBadge";
 
-// Mock Next.js navigation (usePathname used in TabNav)
+// Mock Next.js navigation
 vi.mock("next/navigation", () => ({
   usePathname: () => "/explore",
   useRouter: () => ({ replace: vi.fn() }),
@@ -35,7 +35,7 @@ vi.mock("next/link", () => ({
 
 describe("TopBar component", () => {
   it("renders official Tata Motors wordmark image", () => {
-    render(<TopBar pageTitle="Sales Concierge" />);
+    render(<TopBar />);
     const img = screen.getByRole("img", { name: /tata motors/i });
     expect(img).toBeInTheDocument();
     expect(img).toHaveAttribute(
@@ -44,9 +44,12 @@ describe("TopBar component", () => {
     );
   });
 
-  it("renders the page title", () => {
+  // Updated: TopBar no longer renders pageTitle inline — it shows the wordmark only.
+  // The pageTitle prop is deprecated; test that TopBar renders without errors.
+  it("renders the TopBar header element", () => {
     render(<TopBar pageTitle="Sales Concierge" />);
-    expect(screen.getByText("Sales Concierge")).toBeInTheDocument();
+    const header = screen.getByTestId("top-bar");
+    expect(header).toBeInTheDocument();
   });
 
   it("renders the rightSlot when provided", () => {
@@ -59,20 +62,22 @@ describe("TopBar component", () => {
     expect(screen.getByText("PROSPECT")).toBeInTheDocument();
   });
 
-  it("renders EV wordmark when evTheme=true", () => {
+  // evTheme is deprecated — whole app is dark. TopBar renders same wordmark always.
+  it("renders the wordmark regardless of evTheme prop", () => {
     render(<TopBar pageTitle="Sales Concierge" evTheme />);
-    const img = screen.getByRole("img", { name: /tata ev/i });
+    const img = screen.getByRole("img", { name: /tata motors/i });
     expect(img).toBeInTheDocument();
     expect(img).toHaveAttribute(
       "src",
-      expect.stringContaining("tatapassenger"),
+      expect.stringContaining("scene7"),
     );
   });
 
-  it("renders TabNav when showTabs=true", () => {
+  // showTabs is deprecated — TabNav is no longer inside TopBar.
+  it("renders the TopBar without crashing when showTabs=true", () => {
     render(<TopBar pageTitle="Sales Concierge" showTabs />);
-    const nav = screen.getByRole("navigation", { name: /lifecycle navigation/i });
-    expect(nav).toBeInTheDocument();
+    const header = screen.getByTestId("top-bar");
+    expect(header).toBeInTheDocument();
   });
 });
 

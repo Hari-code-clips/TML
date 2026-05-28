@@ -53,7 +53,7 @@ export default function VoiceButton({ state, onToggle, inline = false }: VoiceBu
         ) : (
           <MaterialIcon
             name={state === "listening" ? "stop" : "mic"}
-            className="text-on-primary text-[18px] select-none"
+            className={cn("text-[18px] select-none", state === "listening" ? "text-primary" : "text-on-primary")}
             aria-hidden="true"
           />
         )}
