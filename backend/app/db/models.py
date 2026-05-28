@@ -63,6 +63,7 @@ class ModelCatalog(Base):
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     display_name: Mapped[str] = mapped_column(Text, nullable=False)
     tagline: Mapped[str | None] = mapped_column(Text, nullable=True)
+    tagline_long: Mapped[str | None] = mapped_column(Text, nullable=True)
     body_style: Mapped[str | None] = mapped_column(Text, nullable=True)
     segment: Mapped[str | None] = mapped_column(Text, nullable=True)
     powertrain: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -74,6 +75,10 @@ class ModelCatalog(Base):
     battery_kwh_options: Mapped[list | None] = mapped_column(JSONB, nullable=True)
     claimed_range_km: Mapped[list | None] = mapped_column(JSONB, nullable=True)
     variants: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    colors: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    key_features: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    specs: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    gallery_image_urls: Mapped[list | None] = mapped_column(JSONB, nullable=True)
     raw: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         server_default=func.now(), nullable=False
@@ -188,6 +193,35 @@ class Booking(Base):
     )
 
     customer: Mapped["Customer"] = relationship("Customer", back_populates="bookings")
+
+
+class CustomerProfile(Base):
+    """Extended profile for the closed-loop agentic system. One row per customer."""
+
+    __tablename__ = "customer_profiles"
+
+    customer_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("customers.id"), primary_key=True
+    )
+    lifecycle_stage: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default="prospect"
+    )
+    lifestyle: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    financial_profile: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    life_events: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    loyalty_tier: Mapped[str | None] = mapped_column(Text, nullable=True)
+    referrals_made: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    referral_code: Mapped[str | None] = mapped_column(Text, unique=True, nullable=True)
+    preferred_channel: Mapped[str | None] = mapped_column(Text, nullable=True)
+    last_active_at: Mapped[datetime | None] = mapped_column(
+        TIMESTAMP(timezone=True), nullable=True
+    )
+    memory: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    customer: Mapped["Customer"] = relationship("Customer")
 
 
 class GatedToken(Base):

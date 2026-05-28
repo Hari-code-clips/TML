@@ -34,6 +34,7 @@ async def _load_model_from_db(model_id: str) -> dict | None:
                 "id": row.id,
                 "display_name": row.display_name,
                 "tagline": row.tagline,
+                "tagline_long": row.tagline_long,
                 "body_style": row.body_style,
                 "segment": row.segment,
                 "powertrain": row.powertrain,
@@ -45,6 +46,10 @@ async def _load_model_from_db(model_id: str) -> dict | None:
                 "battery_kwh_options": row.battery_kwh_options,
                 "claimed_range_km": row.claimed_range_km,
                 "variants": row.variants,
+                "colors": row.colors,
+                "key_features": row.key_features,
+                "specs": row.specs,
+                "gallery_image_urls": row.gallery_image_urls,
                 "raw": row.raw,
             }
     except Exception:
@@ -92,6 +97,7 @@ def _build_model_card_data(model: dict, llm_overlay: dict | None = None) -> dict
         "model_id": model.get("id") or model.get("model_id"),
         "display_name": model.get("display_name"),
         "tagline": model.get("tagline"),
+        "tagline_long": model.get("tagline_long"),
         "segment": model.get("segment"),
         "powertrain": model.get("powertrain"),
         "body_style": model.get("body_style"),
@@ -104,6 +110,9 @@ def _build_model_card_data(model: dict, llm_overlay: dict | None = None) -> dict
         "claimed_range_km": model.get("claimed_range_km"),
         "variants": variants,
         "colors": model.get("colors") or _DEFAULT_COLOR_SWATCHES,
+        "key_features": model.get("key_features") or [],
+        "specs": model.get("specs") or {},
+        "gallery_image_urls": model.get("gallery_image_urls") or [],
     }
 
     # Overlay LLM-returned fields when present (they win for ephemeral context)

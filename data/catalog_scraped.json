@@ -1,0 +1,902 @@
+{
+  "_meta": {
+    "scraped_on": "2026-05-28",
+    "source_count": 16,
+    "sources": [
+      "https://cars.tatamotors.com",
+      "https://ev.tatamotors.com"
+    ],
+    "image_cdn_base": "https://s7ap1.scene7.com/is/image",
+    "image_validation": "All hero_image_url and gallery_image_urls verified HTTP 200 via curl on 2026-05-28",
+    "notes": "Prices in INR (ex-showroom). Variant lists from pricing pages; intermediate variant prices not always exposed in server HTML. Where the live page only published starting/top prices, intermediate variants are listed with ex_showroom_inr: null. Color hex codes are not published by Tata; swatch_hex values are best-effort approximations matching the named shade and are marked as such per entry where used."
+  },
+  "models": [
+    {
+      "id": "altroz",
+      "display_name": "All New Altroz",
+      "tagline": "Feel Special",
+      "body_style": "Hatchback",
+      "powertrain": "ICE",
+      "segment": "premium_hatch",
+      "starting_price_inr": 629000,
+      "variants": [
+        { "name": "Smart", "ex_showroom_inr": 629000, "highlight": "Entry trim, 1.2L petrol, manual" },
+        { "name": "Pure", "ex_showroom_inr": null, "highlight": "Adds power windows, ABS+EBD, dual airbags" },
+        { "name": "Pure S", "ex_showroom_inr": null, "highlight": "Pure + steering audio controls and follow-me-home lamps" },
+        { "name": "Creative", "ex_showroom_inr": null, "highlight": "26 cm Harman touchscreen, wireless Android Auto/CarPlay" },
+        { "name": "Creative S", "ex_showroom_inr": null, "highlight": "Creative + cruise control and rear AC vents" },
+        { "name": "Accomplished S", "ex_showroom_inr": null, "highlight": "6 airbags standard, 360 surround camera, electric sunroof" },
+        { "name": "Accomplished +S", "ex_showroom_inr": 1061000, "highlight": "Top trim with DCA option, ventilated seats, iRA connected" }
+      ],
+      "colors": [
+        { "name": "Pristine White", "swatch_hex": "#F4F4F4" },
+        { "name": "Pure Grey", "swatch_hex": "#5C5F66" },
+        { "name": "Royal Blue", "swatch_hex": "#1F3A6E" },
+        { "name": "Ember Glow", "swatch_hex": "#C25B2A" },
+        { "name": "Dune Glow", "swatch_hex": "#C9A578" }
+      ],
+      "hero_image_url": "https://s7ap1.scene7.com/is/image/tatamotors/altroz-homepage-banner-desktop",
+      "gallery_image_urls": [
+        "https://s7ap1.scene7.com/is/image/tatamotors/altroz-homepage-banner-desktop",
+        "https://s7ap1.scene7.com/is/image/tatamotors/all-new-altroz-navigation",
+        "https://s7ap1.scene7.com/is/image/tatamotors/find-delarship-new"
+      ],
+      "key_features": [
+        "5-star BNCAP safety rating",
+        "6 airbags standard",
+        "Ultra View 26.03 cm HD HARMAN infotainment",
+        "360 HD surround view system",
+        "Wireless Android Auto and Apple CarPlay",
+        "LED DRLs and twin LED headlamps",
+        "Voice-assisted electric sunroof",
+        "iRA connected car technology",
+        "Flush door handles",
+        "90 degree wide-opening doors"
+      ],
+      "specs": {
+        "engine_cc": 1199,
+        "fuel_type": "Petrol/Diesel/CNG",
+        "transmission": "5MT / 6DCA",
+        "seating": 5,
+        "boot_litres": 345
+      },
+      "details_url": "https://cars.tatamotors.com/altroz/ice.html",
+      "book_url": "https://cars.tatamotors.com/click-to-drive.html?modelId=1-1NR5UKP5",
+      "_scrape_status": "complete"
+    },
+    {
+      "id": "curvv_ev",
+      "display_name": "Curvv.ev",
+      "tagline": "Drive the Curvv - SUV muscle meets coupe finesse",
+      "body_style": "Coupe-SUV",
+      "powertrain": "EV",
+      "segment": "compact_suv",
+      "starting_price_inr": 1699000,
+      "variants": [
+        { "name": "Accomplished X 55", "ex_showroom_inr": 1699000, "highlight": "Entry 55 kWh trim, 502 km range", "battery_kwh": 55, "claimed_range_km": 502 },
+        { "name": "Empowered X 55", "ex_showroom_inr": 1919000, "highlight": "Premium 55 kWh with 12.3 inch HARMAN touchscreen, JBL audio", "battery_kwh": 55, "claimed_range_km": 502 },
+        { "name": "Empowered X 55 #DARK", "ex_showroom_inr": 1949000, "highlight": "DARK edition cosmetics on Empowered X", "battery_kwh": 55, "claimed_range_km": 502 },
+        { "name": "Pure 45", "ex_showroom_inr": null, "highlight": "45 kWh battery, 430 km range, entry trim", "battery_kwh": 45, "claimed_range_km": 430 },
+        { "name": "Adventure 45", "ex_showroom_inr": null, "highlight": "Adds ADAS Level 2 and 360 surround camera", "battery_kwh": 45, "claimed_range_km": 430 },
+        { "name": "Empowered 45", "ex_showroom_inr": null, "highlight": "Top 45 kWh trim with panoramic sunroof", "battery_kwh": 45, "claimed_range_km": 430 }
+      ],
+      "colors": [
+        { "name": "Empowered Oxide", "swatch_hex": "#3A4A55" },
+        { "name": "Pristine White", "swatch_hex": "#F4F4F4" },
+        { "name": "Pure Grey", "swatch_hex": "#5C5F66" },
+        { "name": "Pristine Black", "swatch_hex": "#0F1011" },
+        { "name": "Flame Red", "swatch_hex": "#B71C1C" }
+      ],
+      "hero_image_url": "https://s7ap1.scene7.com/is/image/tatapassenger/curv-ev-emp-vs",
+      "gallery_image_urls": [
+        "https://s7ap1.scene7.com/is/image/tatapassenger/curv-ev-emp-vs",
+        "https://s7ap1.scene7.com/is/image/tatapassenger/nexon-ev-empowered-oxide",
+        "https://s7ap1.scene7.com/is/image/tatapassenger/punch-ev-fearlessyellow"
+      ],
+      "key_features": [
+        "Level 2 Advanced Driver Assistance (ADAS)",
+        "12.3 inch cinematic HARMAN touchscreen",
+        "Vehicle-to-Vehicle (V2V) and Vehicle-to-Load (V2L) charging",
+        "JBL cinematic sound system, 9 speakers + subwoofer",
+        "360 degree 3D surround view camera",
+        "Multi-mode regenerative braking with paddle shifters",
+        "Lifetime high-voltage battery warranty",
+        "Panoramic sunroof with mood lighting",
+        "R-Comfort seats with passive ventilation",
+        "OTA software updates"
+      ],
+      "specs": {
+        "battery_kwh": 55,
+        "claimed_range_km_min": 430,
+        "claimed_range_km_max": 502,
+        "transmission": "Single-speed automatic",
+        "seating": 5,
+        "boot_litres": 500
+      },
+      "details_url": "https://ev.tatamotors.com/curvv/ev.html",
+      "_scrape_status": "complete"
+    },
+    {
+      "id": "curvv_ice",
+      "display_name": "Curvv",
+      "tagline": "Where SUV muscle meets coupe finesse",
+      "body_style": "Coupe-SUV",
+      "powertrain": "ICE",
+      "segment": "compact_suv",
+      "starting_price_inr": 969000,
+      "variants": [
+        { "name": "Smart", "ex_showroom_inr": 969000, "highlight": "Entry trim, 1.2L turbo petrol" },
+        { "name": "Smart +", "ex_showroom_inr": null, "highlight": "Adds power windows and steering audio controls" },
+        { "name": "Pure", "ex_showroom_inr": null, "highlight": "Touchscreen infotainment, cruise control" },
+        { "name": "Pure +", "ex_showroom_inr": null, "highlight": "Auto AC, rear AC vents, 16 inch alloys" },
+        { "name": "Adventure", "ex_showroom_inr": null, "highlight": "ADAS Level 2, 360 surround camera" },
+        { "name": "Adventure +", "ex_showroom_inr": null, "highlight": "Adventure + sunroof and ventilated front seats" },
+        { "name": "Accomplished", "ex_showroom_inr": null, "highlight": "JBL audio, 12.3 inch HARMAN touchscreen" },
+        { "name": "Accomplished +", "ex_showroom_inr": null, "highlight": "Top trim with panoramic sunroof and gesture tailgate" },
+        { "name": "Accomplished DK", "ex_showroom_inr": null, "highlight": "DARK edition cosmetics on Accomplished" },
+        { "name": "Accomplished + DK", "ex_showroom_inr": null, "highlight": "Top DARK edition with all premium features" }
+      ],
+      "colors": [
+        { "name": "Pristine White", "swatch_hex": "#F4F4F4" },
+        { "name": "Pure Grey", "swatch_hex": "#5C5F66" },
+        { "name": "Flame Red", "swatch_hex": "#B71C1C" },
+        { "name": "Opera Blue", "swatch_hex": "#274C77" },
+        { "name": "Pristine Black (#DARK)", "swatch_hex": "#0F1011" }
+      ],
+      "hero_image_url": "https://s7ap1.scene7.com/is/image/tatamotors/home-banner-without-price",
+      "gallery_image_urls": [
+        "https://s7ap1.scene7.com/is/image/tatamotors/home-banner-without-price",
+        "https://s7ap1.scene7.com/is/image/tatamotors/d-overview-banner",
+        "https://s7ap1.scene7.com/is/image/tatamotors/engine-banner",
+        "https://s7ap1.scene7.com/is/image/tatamotors/find-dealership-15"
+      ],
+      "key_features": [
+        "ATLAS platform with 5-star BNCAP safety rating",
+        "Level 2 ADAS with Adaptive Cruise Control",
+        "360 degree 3D surround view camera",
+        "Voice-assisted panoramic sunroof with mood lighting",
+        "Hyperion GDI 1.2L TGDi engine",
+        "31.24 cm (12.3 inch) HARMAN touchscreen infotainment",
+        "JBL sound system with 9 speakers and subwoofer",
+        "iRA connected car technology",
+        "R-Comfort seats with passive ventilation",
+        "Gesture-controlled powered tailgate"
+      ],
+      "specs": {
+        "engine_cc": 1199,
+        "fuel_type": "Petrol/Diesel",
+        "transmission": "6MT / 7DCA",
+        "seating": 5,
+        "boot_litres": 500
+      },
+      "details_url": "https://cars.tatamotors.com/curvv/ice.html",
+      "book_url": "https://cars.tatamotors.com/click-to-drive.html?modelId=5-27QDCBJB",
+      "_scrape_status": "complete"
+    },
+    {
+      "id": "harrier_ev",
+      "display_name": "Harrier.ev",
+      "tagline": "Delete Impossible",
+      "body_style": "SUV",
+      "powertrain": "EV",
+      "segment": "midsize_suv",
+      "starting_price_inr": 2149000,
+      "variants": [
+        { "name": "Adventure 65", "ex_showroom_inr": 2149000, "highlight": "Entry 65 kWh trim", "battery_kwh": 65, "claimed_range_km": 505 },
+        { "name": "Adventure 65 ACFC", "ex_showroom_inr": null, "highlight": "Adventure 65 with AC fast charger bundled", "battery_kwh": 65, "claimed_range_km": 505 },
+        { "name": "Adventure S 65", "ex_showroom_inr": null, "highlight": "Adventure + ADAS Level 2 and 540 surround view", "battery_kwh": 65, "claimed_range_km": 505 },
+        { "name": "Fearless+ 65", "ex_showroom_inr": null, "highlight": "Premium 65 kWh trim", "battery_kwh": 65, "claimed_range_km": 505 },
+        { "name": "Fearless+ 75", "ex_showroom_inr": null, "highlight": "75 kWh battery, 622 km range, RWD", "battery_kwh": 75, "claimed_range_km": 622 },
+        { "name": "Fearless+ 75 AWD", "ex_showroom_inr": null, "highlight": "Dual motor QUAD wheel drive", "battery_kwh": 75, "claimed_range_km": 622 },
+        { "name": "Empowered 75", "ex_showroom_inr": null, "highlight": "Top RWD 75 kWh with Samsung 14.5 inch QLED", "battery_kwh": 75, "claimed_range_km": 622 },
+        { "name": "Empowered AWD 75", "ex_showroom_inr": null, "highlight": "Top AWD 75 kWh with all premium features", "battery_kwh": 75, "claimed_range_km": 622 },
+        { "name": "Empowered 75 Stealth", "ex_showroom_inr": null, "highlight": "Stealth edition cosmetics on Empowered 75", "battery_kwh": 75, "claimed_range_km": 622 },
+        { "name": "Empowered AWD 75 Stealth", "ex_showroom_inr": 2899000, "highlight": "Range-topping Stealth AWD", "battery_kwh": 75, "claimed_range_km": 622 }
+      ],
+      "colors": [
+        { "name": "Nainital Nocturne", "swatch_hex": "#1F2A34" },
+        { "name": "Empowered Oxide", "swatch_hex": "#3A4A55" },
+        { "name": "Pristine White", "swatch_hex": "#F4F4F4" },
+        { "name": "Pure Grey", "swatch_hex": "#5C5F66" },
+        { "name": "Cosmic Gold", "swatch_hex": "#B69465" }
+      ],
+      "hero_image_url": "https://s7ap1.scene7.com/is/image/tatapassenger/HARRIER-EV-WEB-BANNER-1920-X-925",
+      "gallery_image_urls": [
+        "https://s7ap1.scene7.com/is/image/tatapassenger/HARRIER-EV-WEB-BANNER-1920-X-925",
+        "https://s7ap1.scene7.com/is/image/tatapassenger/awd-1920x925",
+        "https://s7ap1.scene7.com/is/image/tatapassenger/alloy-wheels-1920x925",
+        "https://s7ap1.scene7.com/is/image/tatapassenger/ar-sn-tata-harrier-eturna-ev-sideshot-v2-1",
+        "https://s7ap1.scene7.com/is/image/tatapassenger/harrier-ev-empowered-awd-nainitalnocturne"
+      ],
+      "key_features": [
+        "Dual motor QUAD wheel drive (158 PS front, 238 PS rear)",
+        "6 terrain modes for off-road capability",
+        "Level 2 ADAS",
+        "540 degree surround view camera",
+        "Vehicle-to-Load (V2L) and V2V technology",
+        "14.5 inch Samsung QLED Eturna infotainment",
+        "Premium Zenith Suite interior",
+        "67L frunk + 502L boot (1,120L modular maximum)",
+        "Up to 622 km range",
+        "Instant torque with adaptive terrain response"
+      ],
+      "specs": {
+        "battery_kwh": 75,
+        "claimed_range_km_min": 505,
+        "claimed_range_km_max": 622,
+        "transmission": "Single-speed automatic (RWD or AWD dual-motor)",
+        "seating": 5,
+        "boot_litres": 502
+      },
+      "details_url": "https://ev.tatamotors.com/harrier/ev/overview.html",
+      "_scrape_status": "complete"
+    },
+    {
+      "id": "harrier_ice",
+      "display_name": "Harrier",
+      "tagline": "For Those Who Drive Their Own Way",
+      "body_style": "SUV",
+      "powertrain": "ICE",
+      "segment": "midsize_suv",
+      "starting_price_inr": 1289000,
+      "variants": [
+        { "name": "Smart", "ex_showroom_inr": 1289000, "highlight": "Entry trim, 2.0L diesel manual" },
+        { "name": "Pure X", "ex_showroom_inr": null, "highlight": "Adds touchscreen and rear AC vents" },
+        { "name": "Pure X Automatic", "ex_showroom_inr": null, "highlight": "Pure X with 6-speed automatic" },
+        { "name": "Pure X DARK", "ex_showroom_inr": null, "highlight": "Pure X with DARK edition cosmetics" },
+        { "name": "Adventure X", "ex_showroom_inr": null, "highlight": "ADAS Level 2 with 22 features, 360 camera" },
+        { "name": "Adventure X+", "ex_showroom_inr": null, "highlight": "Adventure X + panoramic sunroof and ventilated seats" },
+        { "name": "Fearless X", "ex_showroom_inr": null, "highlight": "36.9 cm HARMAN QLED screen, JBL 10 speakers" },
+        { "name": "Fearless X+", "ex_showroom_inr": null, "highlight": "Fearless X + wireless charger and 65W C-type" },
+        { "name": "Fearless Ultra", "ex_showroom_inr": null, "highlight": "Top trim with all features, 26 cm digital cluster" }
+      ],
+      "colors": [
+        { "name": "Nitro Crimson", "swatch_hex": "#7A1F1F" },
+        { "name": "Pure Grey", "swatch_hex": "#5C5F66" },
+        { "name": "Daytona Grey", "swatch_hex": "#3F4750" },
+        { "name": "Fearless Red", "swatch_hex": "#B71C1C" },
+        { "name": "Pristine White", "swatch_hex": "#F4F4F4" },
+        { "name": "Seaweed Green", "swatch_hex": "#3A5F4A" },
+        { "name": "Sunlit Yellow", "swatch_hex": "#E2B23A" }
+      ],
+      "hero_image_url": "https://s7ap1.scene7.com/is/image/tatamotors/1920x925-h-s",
+      "gallery_image_urls": [
+        "https://s7ap1.scene7.com/is/image/tatamotors/1920x925-h-s",
+        "https://s7ap1.scene7.com/is/image/tatamotors/1920x925-harrier-nitro-crimson",
+        "https://s7ap1.scene7.com/is/image/tatamotors/nitro-crimson-navigation"
+      ],
+      "key_features": [
+        "36.9 cm HARMAN Neo QLED infotainment screen",
+        "26.03 cm fully digital instrument cluster",
+        "10 JBL speakers with Dolby Atmos",
+        "Voice-assisted panoramic sunroof with mood lighting",
+        "Advanced ADAS Level 2+ with 22 safety features",
+        "360 degree surround view camera",
+        "Wireless charger and 65W C-type charger",
+        "iRA 2.0 connected vehicle technology",
+        "Ventilated front seats",
+        "Electronic parking brake with auto hold"
+      ],
+      "specs": {
+        "engine_cc": 1956,
+        "fuel_type": "Diesel/Petrol",
+        "transmission": "6MT / 6AT",
+        "seating": 5,
+        "boot_litres": 445
+      },
+      "details_url": "https://cars.tatamotors.com/harrier/ice.html",
+      "book_url": "https://cars.tatamotors.com/click-to-drive.html?modelId=5-20YZDK9O",
+      "_scrape_status": "complete"
+    },
+    {
+      "id": "nexon_ev",
+      "display_name": "Nexon.ev",
+      "tagline": "Say hello to the game-changer",
+      "body_style": "SUV",
+      "powertrain": "EV",
+      "segment": "compact_suv",
+      "starting_price_inr": 1249000,
+      "variants": [
+        { "name": "Creative+ MR", "ex_showroom_inr": 1249000, "highlight": "Entry 30 kWh MR (Medium Range) trim", "battery_kwh": 30, "claimed_range_km": 325 },
+        { "name": "Creative 45", "ex_showroom_inr": null, "highlight": "Mid 45 kWh LR (Long Range) trim", "battery_kwh": 45, "claimed_range_km": 489 },
+        { "name": "Fearless MR", "ex_showroom_inr": null, "highlight": "Fearless trim with 30 kWh battery", "battery_kwh": 30, "claimed_range_km": 325 },
+        { "name": "Fearless 45", "ex_showroom_inr": 1499000, "highlight": "Fearless trim with 45 kWh battery", "battery_kwh": 45, "claimed_range_km": 489 },
+        { "name": "Empowered 45", "ex_showroom_inr": null, "highlight": "Premium 45 kWh trim, V2L charging", "battery_kwh": 45, "claimed_range_km": 489 },
+        { "name": "Empowered+ A 45", "ex_showroom_inr": 1699000, "highlight": "Top trim, 12.3 inch screen, ADAS, JBL audio", "battery_kwh": 45, "claimed_range_km": 489 },
+        { "name": "Empowered+ A 45 Red #DARK", "ex_showroom_inr": null, "highlight": "Red DARK edition top trim", "battery_kwh": 45, "claimed_range_km": 489 },
+        { "name": "Empowered+ A 45 #DARK", "ex_showroom_inr": null, "highlight": "DARK edition top trim", "battery_kwh": 45, "claimed_range_km": 489 }
+      ],
+      "colors": [
+        { "name": "Empowered Oxide", "swatch_hex": "#3A4A55" },
+        { "name": "Pristine White", "swatch_hex": "#F4F4F4" },
+        { "name": "Pure Grey", "swatch_hex": "#5C5F66" },
+        { "name": "Pristine Black (#DARK)", "swatch_hex": "#0F1011" },
+        { "name": "Flame Red (Red #DARK)", "swatch_hex": "#B71C1C" }
+      ],
+      "hero_image_url": "https://s7ap1.scene7.com/is/image/tatapassenger/nexon-ev-empowered-oxide",
+      "gallery_image_urls": [
+        "https://s7ap1.scene7.com/is/image/tatapassenger/nexon-ev-empowered-oxide",
+        "https://s7ap1.scene7.com/is/image/tatapassenger/curv-ev-emp-vs",
+        "https://s7ap1.scene7.com/is/image/tatapassenger/punch-ev-fearlessyellow"
+      ],
+      "key_features": [
+        "489 km certified range (45 kWh, MIDC Part 1+2)",
+        "0-100 kmph in 8.9 seconds",
+        "31.24 cm cinematic touchscreen",
+        "360 degree surround view camera",
+        "6 airbags with BNCAP 5-star rating",
+        "V2V and V2L charging technology",
+        "JBL cinematic sound system, 9 speakers",
+        "Lifetime HV battery warranty",
+        "Regenerative braking with paddle shifters",
+        "Multi-drive modes (Eco, City, Sport)"
+      ],
+      "specs": {
+        "battery_kwh": 45,
+        "claimed_range_km_min": 325,
+        "claimed_range_km_max": 489,
+        "transmission": "Single-speed automatic",
+        "seating": 5,
+        "boot_litres": 350
+      },
+      "details_url": "https://ev.tatamotors.com/nexon/ev.html",
+      "_scrape_status": "complete"
+    },
+    {
+      "id": "nexon_ice",
+      "display_name": "Nexon",
+      "tagline": "It's #WayAhead",
+      "body_style": "SUV",
+      "powertrain": "ICE",
+      "segment": "compact_suv",
+      "starting_price_inr": 736000,
+      "variants": [
+        { "name": "Smart", "ex_showroom_inr": 736000, "highlight": "Entry 1.2L petrol manual" },
+        { "name": "Smart +", "ex_showroom_inr": null, "highlight": "Adds power windows and steering audio controls" },
+        { "name": "Pure +", "ex_showroom_inr": null, "highlight": "Touchscreen, auto AC, cruise control" },
+        { "name": "Pure + S", "ex_showroom_inr": null, "highlight": "Pure + with sunroof" },
+        { "name": "Pure + PS", "ex_showroom_inr": null, "highlight": "Pure + with panoramic sunroof" },
+        { "name": "Creative", "ex_showroom_inr": null, "highlight": "10.25 inch HARMAN touchscreen, 7 inch digital cluster" },
+        { "name": "Creative +", "ex_showroom_inr": null, "highlight": "Creative + ventilated seats" },
+        { "name": "Creative + PS", "ex_showroom_inr": null, "highlight": "Creative + with panoramic sunroof" },
+        { "name": "Fearless", "ex_showroom_inr": null, "highlight": "JBL audio, 360 surround camera, ADAS" },
+        { "name": "Fearless +", "ex_showroom_inr": null, "highlight": "Fearless + air purifier and gesture tailgate" },
+        { "name": "Fearless + PS", "ex_showroom_inr": null, "highlight": "Top trim with panoramic sunroof and DARK options" }
+      ],
+      "colors": [
+        { "name": "Pristine White", "swatch_hex": "#F4F4F4" },
+        { "name": "Pure Grey", "swatch_hex": "#5C5F66" },
+        { "name": "Flame Red", "swatch_hex": "#B71C1C" },
+        { "name": "Cosmic Gold", "swatch_hex": "#B69465" },
+        { "name": "Meteor Blue", "swatch_hex": "#0F2C4D" },
+        { "name": "Pristine Black (#DARK)", "swatch_hex": "#0F1011" }
+      ],
+      "hero_image_url": "https://s7ap1.scene7.com/is/image/tatamotors/navigation-2",
+      "gallery_image_urls": [
+        "https://s7ap1.scene7.com/is/image/tatamotors/navigation-2",
+        "https://s7ap1.scene7.com/is/image/tatamotors/find-delarship-new"
+      ],
+      "key_features": [
+        "6 airbags with 5-star GNCAP safety rating",
+        "10.25 inch digital infotainment by HARMAN",
+        "ADAS technology suite with collision warning and emergency braking",
+        "Turbocharged petrol and diesel engines",
+        "360 degree surround view camera",
+        "iRA 2.2 connected vehicle technology",
+        "Panoramic electric sunroof with voice control",
+        "JBL 9-speaker audio system",
+        "Ventilated leatherette seats",
+        "Electronic stability program (ESP)"
+      ],
+      "specs": {
+        "engine_cc": 1199,
+        "fuel_type": "Petrol/Diesel/CNG",
+        "transmission": "6MT / 7DCA / AMT",
+        "seating": 5,
+        "boot_litres": 382
+      },
+      "details_url": "https://cars.tatamotors.com/nexon/ice.html",
+      "book_url": "https://cars.tatamotors.com/click-to-drive.html?modelId=1-TGW7UPH",
+      "_scrape_status": "complete"
+    },
+    {
+      "id": "punch_ev",
+      "display_name": "Punch.ev",
+      "tagline": "Electric SUV made easy, accessible and stress-free",
+      "body_style": "SUV",
+      "powertrain": "EV",
+      "segment": "micro_suv",
+      "starting_price_inr": 969000,
+      "variants": [
+        { "name": "Smart 30", "ex_showroom_inr": 969000, "highlight": "Entry 30 kWh trim, MR (Medium Range)", "battery_kwh": 30, "claimed_range_km": 315 },
+        { "name": "Smart+ 30", "ex_showroom_inr": null, "highlight": "Smart + auto AC and rear wash/wipe", "battery_kwh": 30, "claimed_range_km": 315 },
+        { "name": "Smart+ 40", "ex_showroom_inr": null, "highlight": "40 kWh battery, 468 km ARAI range", "battery_kwh": 40, "claimed_range_km": 421 },
+        { "name": "Adventure 40", "ex_showroom_inr": null, "highlight": "Adventure trim, 360 surround camera", "battery_kwh": 40, "claimed_range_km": 421 },
+        { "name": "Empowered 40", "ex_showroom_inr": null, "highlight": "Empowered trim with V2L charging", "battery_kwh": 40, "claimed_range_km": 421 },
+        { "name": "Empowered+ S 40", "ex_showroom_inr": 1259000, "highlight": "Top trim with sunroof, ventilated seats, lifetime battery warranty", "battery_kwh": 40, "claimed_range_km": 421 }
+      ],
+      "colors": [
+        { "name": "Fearless Yellow", "swatch_hex": "#EFC23B" },
+        { "name": "Pure Grey", "swatch_hex": "#5C5F66" },
+        { "name": "Empowered Oxide", "swatch_hex": "#3A4A55" },
+        { "name": "Pristine White", "swatch_hex": "#F4F4F4" },
+        { "name": "Bengal Rouge", "swatch_hex": "#7E1C24" },
+        { "name": "Supernova Copper", "swatch_hex": "#B96A39" },
+        { "name": "Caramel", "swatch_hex": "#A77A53" }
+      ],
+      "hero_image_url": "https://s7ap1.scene7.com/is/image/tatapassenger/d-final-punch-banner",
+      "gallery_image_urls": [
+        "https://s7ap1.scene7.com/is/image/tatapassenger/d-final-punch-banner",
+        "https://s7ap1.scene7.com/is/image/tatapassenger/punch-ev-fearlessyellow",
+        "https://s7ap1.scene7.com/is/image/tatapassenger/info-1920x925",
+        "https://s7ap1.scene7.com/is/image/tatapassenger/blindspot_view_monitor_1920x925",
+        "https://s7ap1.scene7.com/is/image/tatapassenger/cruise-control-1920x925",
+        "https://s7ap1.scene7.com/is/image/tatapassenger/fatc-1920x925",
+        "https://s7ap1.scene7.com/is/image/tatapassenger/rear-seat-adjustable-headrest-1920x925"
+      ],
+      "key_features": [
+        "40 kWh LFP battery with 468 km ARAI range",
+        "26 minutes 20%-80% DC fast charging",
+        "Lifetime HV battery warranty (40 kWh)",
+        "Multi-drive modes (Eco/City/Sport)",
+        "26.03 cm HD HARMAN infotainment",
+        "360 degree surround view camera",
+        "Wireless Android Auto and Apple CarPlay",
+        "6 airbags and ESP",
+        "i-FATC automatic temperature control",
+        "Paddle shifters for regenerative braking"
+      ],
+      "specs": {
+        "battery_kwh": 40,
+        "claimed_range_km_min": 315,
+        "claimed_range_km_max": 421,
+        "transmission": "Single-speed automatic",
+        "seating": 5,
+        "boot_litres": 366
+      },
+      "details_url": "https://ev.tatamotors.com/punch/ev.html",
+      "_scrape_status": "complete"
+    },
+    {
+      "id": "punch_ice",
+      "display_name": "Punch",
+      "tagline": "Built to turn heads and designed to take command",
+      "body_style": "SUV",
+      "powertrain": "ICE",
+      "segment": "micro_suv",
+      "starting_price_inr": 565000,
+      "variants": [
+        { "name": "Smart (Petrol)", "ex_showroom_inr": 565000, "highlight": "Entry 1.2L petrol manual" },
+        { "name": "Smart (CNG)", "ex_showroom_inr": 655000, "highlight": "Entry CNG variant" },
+        { "name": "Pure (Petrol)", "ex_showroom_inr": null, "highlight": "Adds power windows and central locking" },
+        { "name": "Pure + (Petrol)", "ex_showroom_inr": null, "highlight": "Touchscreen, auto AC, rear AC vents" },
+        { "name": "Pure + S (Petrol)", "ex_showroom_inr": null, "highlight": "Pure + with sunroof" },
+        { "name": "Adventure (Petrol)", "ex_showroom_inr": null, "highlight": "Adds 1.2L turbo option, 16 inch alloys" },
+        { "name": "Adventure S (Petrol)", "ex_showroom_inr": null, "highlight": "Adventure + sunroof" },
+        { "name": "Accomplished (Petrol)", "ex_showroom_inr": null, "highlight": "Adds 360 surround camera and JBL audio" },
+        { "name": "Accomplished + S (Petrol)", "ex_showroom_inr": 905000, "highlight": "Top trim with 6 airbags and panoramic sunroof" },
+        { "name": "Accomplished + S (Automatic)", "ex_showroom_inr": null, "highlight": "Top trim with AMT transmission" }
+      ],
+      "colors": [
+        { "name": "Pristine White", "swatch_hex": "#F4F4F4" },
+        { "name": "Pure Grey", "swatch_hex": "#5C5F66" },
+        { "name": "Bengal Rouge", "swatch_hex": "#7E1C24" },
+        { "name": "Supernova Copper", "swatch_hex": "#B96A39" },
+        { "name": "Caramel", "swatch_hex": "#A77A53" },
+        { "name": "Fearless Yellow", "swatch_hex": "#EFC23B" }
+      ],
+      "hero_image_url": "https://s7ap1.scene7.com/is/image/tatamotors/punch-mce-navigation",
+      "gallery_image_urls": [
+        "https://s7ap1.scene7.com/is/image/tatamotors/punch-mce-navigation",
+        "https://s7ap1.scene7.com/is/image/tatamotors/d-home-new-punch-banner-new"
+      ],
+      "key_features": [
+        "5-star GNCAP safety rating",
+        "1.2L Turbocharged engine (120 PS, 170 Nm)",
+        "6 airbags as standard",
+        "360 degree surround view system",
+        "Ultra View 26.03 cm HD infotainment with wireless Android Auto and CarPlay",
+        "Voice-assisted electric sunroof",
+        "ClimaTouch automatic temperature control",
+        "193 mm ground clearance",
+        "5-speed AMT transmission option",
+        "iRA connectivity system"
+      ],
+      "specs": {
+        "engine_cc": 1199,
+        "fuel_type": "Petrol/CNG",
+        "transmission": "6MT / 5AMT",
+        "seating": 5,
+        "boot_litres": 366
+      },
+      "details_url": "https://cars.tatamotors.com/punch/ice.html",
+      "book_url": "https://cars.tatamotors.com/click-to-drive.html?modelId=5-20YZDK9P&pplId=5-1YJTK0OT&edition=Standard",
+      "_scrape_status": "complete"
+    },
+    {
+      "id": "safari",
+      "display_name": "Safari",
+      "tagline": "Reclaim Your Life - Prestige and Luxury Combined",
+      "body_style": "SUV",
+      "powertrain": "ICE",
+      "segment": "premium_suv",
+      "starting_price_inr": 1329000,
+      "variants": [
+        { "name": "Smart", "ex_showroom_inr": 1329000, "highlight": "Entry trim, 2.0L Kryotec diesel manual" },
+        { "name": "Pure X", "ex_showroom_inr": null, "highlight": "Touchscreen, leatherette seats, rear AC vents" },
+        { "name": "Pure X Automatic", "ex_showroom_inr": null, "highlight": "Pure X with 6-speed automatic" },
+        { "name": "Adventure X+", "ex_showroom_inr": null, "highlight": "ADAS Level 2, 360 camera, ventilated seats" },
+        { "name": "Adventure X+ Automatic", "ex_showroom_inr": null, "highlight": "Adventure X+ with automatic transmission" },
+        { "name": "Accomplished X", "ex_showroom_inr": null, "highlight": "36.9 cm HARMAN QLED, JBL 10 speakers" },
+        { "name": "Accomplished X+", "ex_showroom_inr": null, "highlight": "Accomplished X + 6-seat captain chairs option" },
+        { "name": "Accomplished X+ 6S", "ex_showroom_inr": null, "highlight": "6-seater captain chair variant" },
+        { "name": "Accomplished Ultra", "ex_showroom_inr": null, "highlight": "Top trim with all features" },
+        { "name": "Accomplished Ultra 6S", "ex_showroom_inr": null, "highlight": "Top 6-seater variant" }
+      ],
+      "colors": [
+        { "name": "Pure Grey", "swatch_hex": "#5C5F66" },
+        { "name": "Frost White", "swatch_hex": "#EDEDED" },
+        { "name": "Daytona Grey", "swatch_hex": "#3F4750" },
+        { "name": "Royal Blue", "swatch_hex": "#1F3A6E" },
+        { "name": "Supernova Copper", "swatch_hex": "#B96A39" },
+        { "name": "Cosmic Gold", "swatch_hex": "#B69465" },
+        { "name": "Pristine Black (#DARK)", "swatch_hex": "#0F1011" },
+        { "name": "Red #DARK", "swatch_hex": "#B71C1C" }
+      ],
+      "hero_image_url": "https://s7ap1.scene7.com/is/image/tatamotors/d-safari-red-dark-overview",
+      "gallery_image_urls": [
+        "https://s7ap1.scene7.com/is/image/tatamotors/d-safari-red-dark-overview",
+        "https://s7ap1.scene7.com/is/image/tatamotors/safari-red-dark-navigation",
+        "https://s7ap1.scene7.com/is/image/tatamotors/Banner"
+      ],
+      "key_features": [
+        "36.9 cm HARMAN infotainment screen",
+        "26.03 cm fully digital instrument cluster",
+        "10 JBL speakers with Dolby Atmos",
+        "Voice-assisted panoramic sunroof",
+        "ADAS Level 2+ with 22 features",
+        "7 airbags as standard",
+        "360 degree surround camera",
+        "Voice assistants including Alexa",
+        "6-seater or 7-seater configurations",
+        "Kryotec 2.0L diesel or Hyperion 1.5L turbo petrol"
+      ],
+      "specs": {
+        "engine_cc": 1956,
+        "fuel_type": "Diesel/Petrol",
+        "transmission": "6MT / 6AT",
+        "seating": 7,
+        "boot_litres": 433
+      },
+      "details_url": "https://cars.tatamotors.com/safari/ice.html",
+      "book_url": "https://cars.tatamotors.com/click-to-drive.html?modelId=5-20YZDK9N",
+      "_scrape_status": "complete"
+    },
+    {
+      "id": "sierra",
+      "display_name": "Sierra",
+      "tagline": "Escape Mediocre - The Legend Returns",
+      "body_style": "SUV",
+      "powertrain": "ICE",
+      "segment": "midsize_suv",
+      "starting_price_inr": 1149000,
+      "variants": [
+        { "name": "Smart+ Petrol MT", "ex_showroom_inr": 1149000, "highlight": "Entry 1.5L Revotron petrol manual" },
+        { "name": "Smart+ Diesel MT", "ex_showroom_inr": 1249000, "highlight": "Entry 1.5L Kryojet diesel manual" },
+        { "name": "Pure Petrol MT", "ex_showroom_inr": 1299000, "highlight": "Adds touchscreen and cruise control" },
+        { "name": "Pure Petrol DCA", "ex_showroom_inr": 1349000, "highlight": "Pure with 7-speed DCA automatic" },
+        { "name": "Pure Diesel MT", "ex_showroom_inr": 1399000, "highlight": "Pure diesel manual" },
+        { "name": "Pure Diesel AT", "ex_showroom_inr": 1449000, "highlight": "Pure diesel with 6-speed automatic" },
+        { "name": "Pure+ Petrol MT", "ex_showroom_inr": 1499000, "highlight": "Adds wireless Android Auto/CarPlay and sunroof" },
+        { "name": "Pure+ Petrol DCA", "ex_showroom_inr": 1549000, "highlight": "Pure+ with DCA automatic" },
+        { "name": "Pure+ Diesel MT", "ex_showroom_inr": 1599000, "highlight": "Pure+ diesel manual" },
+        { "name": "Pure+ Diesel AT", "ex_showroom_inr": 1649000, "highlight": "Pure+ diesel automatic" },
+        { "name": "Adventure Petrol MT", "ex_showroom_inr": 1599000, "highlight": "ADAS Level 2 with 22 features, panoramic sunroof" },
+        { "name": "Adventure Diesel MT", "ex_showroom_inr": 1699000, "highlight": "Adventure diesel" },
+        { "name": "Adventure+ Petrol MT", "ex_showroom_inr": 1749000, "highlight": "Adventure+ 360 camera, ventilated seats" },
+        { "name": "Adventure+ Diesel MT", "ex_showroom_inr": 1849000, "highlight": "Adventure+ diesel" },
+        { "name": "Adventure+ Diesel AT", "ex_showroom_inr": 1949000, "highlight": "Adventure+ diesel automatic" },
+        { "name": "Adventure+ GDi AT Petrol", "ex_showroom_inr": 1899000, "highlight": "1.5L TGDI Hyperion with automatic" },
+        { "name": "Accomplished Petrol MT", "ex_showroom_inr": 1799000, "highlight": "TheaterPRO dual screens, 12 speaker Dolby Atmos" },
+        { "name": "Accomplished Diesel MT", "ex_showroom_inr": 1899000, "highlight": "Accomplished diesel manual" },
+        { "name": "Accomplished Diesel AT", "ex_showroom_inr": 1999000, "highlight": "Accomplished diesel automatic" },
+        { "name": "Accomplished GDi AT Petrol", "ex_showroom_inr": 1949000, "highlight": "Accomplished with TGDI" },
+        { "name": "Accomplished+ Diesel MT", "ex_showroom_inr": 2079000, "highlight": "Top diesel manual with all features" },
+        { "name": "Accomplished+ GDi AT Petrol", "ex_showroom_inr": 2099000, "highlight": "Range-topping GDI automatic" },
+        { "name": "Accomplished+ Diesel AT", "ex_showroom_inr": 2129000, "highlight": "Top diesel automatic with HypAR HUD" }
+      ],
+      "colors": [
+        { "name": "Empowered Oxide", "swatch_hex": "#3A4A55" },
+        { "name": "Pristine White", "swatch_hex": "#F4F4F4" },
+        { "name": "Pure Grey", "swatch_hex": "#5C5F66" },
+        { "name": "Cosmic Gold", "swatch_hex": "#B69465" },
+        { "name": "Daytona Grey", "swatch_hex": "#3F4750" }
+      ],
+      "hero_image_url": "https://s7ap1.scene7.com/is/image/tatamotors/exterior-design-1920x925",
+      "gallery_image_urls": [
+        "https://s7ap1.scene7.com/is/image/tatamotors/exterior-design-1920x925",
+        "https://s7ap1.scene7.com/is/image/tatamotors/dashboard-sound-bar-1",
+        "https://s7ap1.scene7.com/is/image/tatamotors/sunroof-kv-1",
+        "https://s7ap1.scene7.com/is/image/tatamotors/crail-engine-desktop",
+        "https://s7ap1.scene7.com/is/image/tatamotors/front-comfort-kv"
+      ],
+      "key_features": [
+        "L2+ ADAS with 22 features",
+        "HypAR HUD with multicolor guides",
+        "TheaterPRO dual screens",
+        "Dolby Atmos 12-speaker system",
+        "Voice-assisted panoramic sunroof",
+        "360 degree SVS with blind spot detection",
+        "Superglide suspension",
+        "BreatheIQ air purifier with AQI display",
+        "Connected car suite (iRA)",
+        "5G connectivity"
+      ],
+      "specs": {
+        "engine_cc": 1497,
+        "fuel_type": "Petrol/Diesel",
+        "transmission": "6MT / 6AT / 7DCA",
+        "seating": 5,
+        "boot_litres": 480
+      },
+      "details_url": "https://cars.tatamotors.com/sierra/ice.html",
+      "book_url": "https://cars.tatamotors.com/click-to-drive.html?modelId=1-ID-410&pplId=5-2BHUF191",
+      "_scrape_status": "complete"
+    },
+    {
+      "id": "tiago_ev",
+      "display_name": "Tiago.ev",
+      "tagline": "Stunning looks. Superlative features. Proven safety. WOW.",
+      "body_style": "Hatchback",
+      "powertrain": "EV",
+      "segment": "entry_hatch",
+      "starting_price_inr": 799000,
+      "variants": [
+        { "name": "Smart 19", "ex_showroom_inr": 799000, "highlight": "Entry 19.2 kWh trim", "battery_kwh": 19.2, "claimed_range_km": 223 },
+        { "name": "Pure+ 19", "ex_showroom_inr": null, "highlight": "Adds power windows and rear parking sensors", "battery_kwh": 19.2, "claimed_range_km": 223 },
+        { "name": "Pure+ 24", "ex_showroom_inr": null, "highlight": "Pure+ with 24 kWh long range battery", "battery_kwh": 24, "claimed_range_km": 315 },
+        { "name": "Creative+ 24", "ex_showroom_inr": null, "highlight": "Top trim 24 kWh with 26 cm touchscreen and 6 airbags", "battery_kwh": 24, "claimed_range_km": 315 }
+      ],
+      "colors": [
+        { "name": "Tropical Mist", "swatch_hex": "#9DC9D6" },
+        { "name": "Pristine White", "swatch_hex": "#F4F4F4" },
+        { "name": "Pure Grey", "swatch_hex": "#5C5F66" },
+        { "name": "Daytona Grey", "swatch_hex": "#3F4750" },
+        { "name": "Midnight Plum", "swatch_hex": "#4A1F2E" }
+      ],
+      "hero_image_url": "https://s7ap1.scene7.com/is/image/tatapassenger/tiago-ev-jogger-banner-d",
+      "gallery_image_urls": [
+        "https://s7ap1.scene7.com/is/image/tatapassenger/tiago-ev-jogger-banner-d",
+        "https://s7ap1.scene7.com/is/image/tatapassenger/creative-plus-24-dehradun-dew",
+        "https://s7ap1.scene7.com/is/image/tatapassenger/nexon-ev-empowered-oxide",
+        "https://s7ap1.scene7.com/is/image/tatapassenger/tigor-ev-xz-magnetic-red"
+      ],
+      "key_features": [
+        "24 kWh battery pack option",
+        "285 km ARAI certified full charge range",
+        "Fast charging: 100 km in 18 minutes",
+        "Lifetime warranty on HV battery",
+        "Lux Beam LED headlamps with DRLs",
+        "6 airbags standard",
+        "360 degree SVS HD camera",
+        "26.03 cm HD touchscreen infotainment",
+        "Wireless Apple CarPlay and Android Auto",
+        "iRA.ev connectivity with 40+ features"
+      ],
+      "specs": {
+        "battery_kwh": 24,
+        "claimed_range_km_min": 223,
+        "claimed_range_km_max": 315,
+        "transmission": "Single-speed automatic",
+        "seating": 5,
+        "boot_litres": 240
+      },
+      "details_url": "https://ev.tatamotors.com/tiago/ev.html",
+      "_scrape_status": "complete"
+    },
+    {
+      "id": "tiago_ice",
+      "display_name": "Tiago",
+      "tagline": "Unexpected Tech. Unmissable WOW!",
+      "body_style": "Hatchback",
+      "powertrain": "ICE",
+      "segment": "entry_hatch",
+      "starting_price_inr": 535000,
+      "variants": [
+        { "name": "Smart", "ex_showroom_inr": 535000, "highlight": "Entry 1.2L Revotron petrol manual" },
+        { "name": "Pure", "ex_showroom_inr": null, "highlight": "Adds power windows and central locking" },
+        { "name": "Pure+", "ex_showroom_inr": null, "highlight": "Adds wireless Android Auto, 26 cm touchscreen" },
+        { "name": "Pure+ A", "ex_showroom_inr": null, "highlight": "Pure+ with AMT automatic" },
+        { "name": "Creative", "ex_showroom_inr": null, "highlight": "Adds 360 SVS HD camera, dual smartphone deck" },
+        { "name": "Creative+", "ex_showroom_inr": null, "highlight": "Top trim with 6 airbags, paddle shifters (AMT), iRA" }
+      ],
+      "colors": [
+        { "name": "Vibrance Varanasi", "swatch_hex": "#E8B23B" },
+        { "name": "Pristine White", "swatch_hex": "#F4F4F4" },
+        { "name": "Pure Grey", "swatch_hex": "#5C5F66" },
+        { "name": "Mystic Sea Dawn", "swatch_hex": "#3A5C72" },
+        { "name": "Dehradun Dew", "swatch_hex": "#C5D5C7" }
+      ],
+      "hero_image_url": "https://s7ap1.scene7.com/is/image/tatamotors/overview-tiago-web",
+      "gallery_image_urls": [
+        "https://s7ap1.scene7.com/is/image/tatamotors/overview-tiago-web",
+        "https://s7ap1.scene7.com/is/image/tatamotors/vibrance-varanasi-side-6",
+        "https://s7ap1.scene7.com/is/image/tatamotors/interior-hotspot",
+        "https://s7ap1.scene7.com/is/image/tatamotors/TIAGO%20WEB%20BANNER_1_1920X925",
+        "https://s7ap1.scene7.com/is/image/tatamotors/the-next-gen-tiago-navigation"
+      ],
+      "key_features": [
+        "6 airbags as standard safety equipment",
+        "Lux Beam LED headlamps with integrated DRLs",
+        "360 degree SVS HD camera with blind view monitor",
+        "Ultra View 26.03 cm HD touchscreen infotainment",
+        "iRA connectivity with 35+ connected features",
+        "1.2L Revotron engine",
+        "Paddle shifters in AMT transmission",
+        "Digital Island Cluster instrument display",
+        "Dual smartphone deck with wireless charger",
+        "Halo Lightbar connected tail lamps"
+      ],
+      "specs": {
+        "engine_cc": 1199,
+        "fuel_type": "Petrol/CNG",
+        "transmission": "5MT / 5AMT",
+        "seating": 5,
+        "boot_litres": 242
+      },
+      "details_url": "https://cars.tatamotors.com/tiago/ice.html",
+      "book_url": "https://cars.tatamotors.com/click-to-drive.html?modelId=1-FFSXOSX",
+      "_scrape_status": "complete"
+    },
+    {
+      "id": "tigor_ev",
+      "display_name": "Tigor.ev",
+      "tagline": "More luxe, more tech, more.ev",
+      "body_style": "Sedan",
+      "powertrain": "EV",
+      "segment": "compact_sedan",
+      "starting_price_inr": 1249000,
+      "variants": [
+        { "name": "XE", "ex_showroom_inr": 1249000, "highlight": "Entry trim with 26 kWh battery", "battery_kwh": 26, "claimed_range_km": 315 },
+        { "name": "XT", "ex_showroom_inr": null, "highlight": "Adds touchscreen and rear AC vents", "battery_kwh": 26, "claimed_range_km": 315 },
+        { "name": "XZ+", "ex_showroom_inr": null, "highlight": "Premium trim with cooled glove box, 4 disc brakes", "battery_kwh": 26, "claimed_range_km": 315 },
+        { "name": "XZ+ LUX", "ex_showroom_inr": null, "highlight": "Top trim with leatherette upholstery and auto AC", "battery_kwh": 26, "claimed_range_km": 315 }
+      ],
+      "colors": [
+        { "name": "Magnetic Red", "swatch_hex": "#A11F1A" },
+        { "name": "Pristine White", "swatch_hex": "#F4F4F4" },
+        { "name": "Pure Grey", "swatch_hex": "#5C5F66" },
+        { "name": "Daytona Grey", "swatch_hex": "#3F4750" }
+      ],
+      "hero_image_url": "https://s7ap1.scene7.com/is/image/tatapassenger/tigor-ev-xz-magnetic-red",
+      "gallery_image_urls": [
+        "https://s7ap1.scene7.com/is/image/tatapassenger/tigor-ev-xz-magnetic-red",
+        "https://s7ap1.scene7.com/is/image/tatapassenger/nexon-ev-empowered-oxide",
+        "https://s7ap1.scene7.com/is/image/tatapassenger/curv-ev-emp-vs"
+      ],
+      "key_features": [
+        "315 km ARAI-certified range",
+        "0-60 km/h in 5.7 seconds",
+        "55 kW motor with 170 Nm torque",
+        "Multi-mode regenerative braking (4 levels)",
+        "7 inch HARMAN infotainment with Android Auto/CarPlay",
+        "Dual front airbags + ABS with EBD",
+        "IP67 battery rating (dustproof/waterproof)",
+        "59-minute fast-charging (10-80%)",
+        "Connected car features (tracker, geofencing, diagnostics)",
+        "Fully automatic temperature control"
+      ],
+      "specs": {
+        "battery_kwh": 26,
+        "claimed_range_km_min": 315,
+        "claimed_range_km_max": 315,
+        "transmission": "Single-speed automatic",
+        "seating": 5,
+        "boot_litres": 316
+      },
+      "details_url": "https://ev.tatamotors.com/tigor/ev.html",
+      "_scrape_status": "complete"
+    },
+    {
+      "id": "tigor_ice",
+      "display_name": "Tigor",
+      "tagline": "Sedan for the Stars",
+      "body_style": "Sedan",
+      "powertrain": "ICE",
+      "segment": "compact_sedan",
+      "starting_price_inr": 554000,
+      "variants": [
+        { "name": "XM", "ex_showroom_inr": 554000, "highlight": "Entry 1.2L Revotron petrol manual" },
+        { "name": "XT", "ex_showroom_inr": null, "highlight": "Adds touchscreen and central locking" },
+        { "name": "XZ", "ex_showroom_inr": null, "highlight": "Adds reverse camera and auto AC" },
+        { "name": "XZ+", "ex_showroom_inr": 737000, "highlight": "Premium trim with HARMAN audio and projector headlamps" },
+        { "name": "XZ+ LUX", "ex_showroom_inr": 782000, "highlight": "Top trim with leatherette seats and push-button start" },
+        { "name": "XTA", "ex_showroom_inr": null, "highlight": "XT with AMT automatic" },
+        { "name": "XZA", "ex_showroom_inr": null, "highlight": "XZ with AMT automatic" },
+        { "name": "XZA+", "ex_showroom_inr": null, "highlight": "XZ+ with AMT automatic" },
+        { "name": "XT CNG", "ex_showroom_inr": null, "highlight": "XT with twin-cylinder CNG" },
+        { "name": "XZ CNG", "ex_showroom_inr": null, "highlight": "XZ with CNG" },
+        { "name": "XZ+ CNG", "ex_showroom_inr": null, "highlight": "XZ+ with CNG" },
+        { "name": "XZ+ LUX CNG", "ex_showroom_inr": null, "highlight": "Top CNG variant" }
+      ],
+      "colors": [
+        { "name": "Magnetic Red", "swatch_hex": "#A11F1A" },
+        { "name": "Pristine White", "swatch_hex": "#F4F4F4" },
+        { "name": "Pure Grey", "swatch_hex": "#5C5F66" },
+        { "name": "Daytona Grey", "swatch_hex": "#3F4750" },
+        { "name": "Arizona Blue", "swatch_hex": "#3F6FA7" }
+      ],
+      "hero_image_url": "https://s7ap1.scene7.com/is/image/tatamotors/homepage-1",
+      "gallery_image_urls": [
+        "https://s7ap1.scene7.com/is/image/tatamotors/homepage-1",
+        "https://s7ap1.scene7.com/is/image/tatamotors/navigation-4"
+      ],
+      "key_features": [
+        "LED headlamps with superior visibility",
+        "26.03 cm HARMAN touchscreen infotainment",
+        "Wireless Android Auto and Apple CarPlay",
+        "360 degree surround-view camera",
+        "Dual front airbags with energy-absorbing structure",
+        "Automatic temperature control",
+        "Push-button engine start-stop",
+        "Electronic Stability Program (ESP)",
+        "419 litre boot space (largest in segment)",
+        "1.2L Revotron engine (86 PS)"
+      ],
+      "specs": {
+        "engine_cc": 1199,
+        "fuel_type": "Petrol/CNG",
+        "transmission": "5MT / 5AMT",
+        "seating": 5,
+        "boot_litres": 419
+      },
+      "details_url": "https://cars.tatamotors.com/tigor/ice.html",
+      "book_url": "https://cars.tatamotors.com/click-to-drive.html?modelId=1-PE5P731",
+      "_scrape_status": "complete"
+    },
+    {
+      "id": "xpres",
+      "display_name": "XPRES",
+      "tagline": "Built for Fleet",
+      "body_style": "Sedan",
+      "powertrain": "ICE",
+      "segment": "fleet",
+      "starting_price_inr": 559000,
+      "variants": [
+        { "name": "Petrol", "ex_showroom_inr": 559000, "highlight": "1.2L Revotron petrol fleet sedan" },
+        { "name": "CNG", "ex_showroom_inr": 659000, "highlight": "Twin-cylinder 70 L CNG with direct start" }
+      ],
+      "colors": [
+        { "name": "Pristine White", "swatch_hex": "#F4F4F4" },
+        { "name": "Espresso Brown", "swatch_hex": "#5A3A2A" },
+        { "name": "Pure Grey", "swatch_hex": "#5C5F66" }
+      ],
+      "hero_image_url": "https://s7ap1.scene7.com/is/image/tatamotors/new-xpres-banner-desktop",
+      "gallery_image_urls": [
+        "https://s7ap1.scene7.com/is/image/tatamotors/new-xpres-banner-desktop",
+        "https://s7ap1.scene7.com/is/image/tatamotors/xpres-navigation-new"
+      ],
+      "key_features": [
+        "1.2L Revotron engine (86 PS petrol, 75.5 PS CNG)",
+        "Segment-first 70 L twin-cylinder CNG technology",
+        "Best-in-segment boot space (419 L petrol, 227 L CNG)",
+        "Front dual airbags and ISOFIX",
+        "Digital instrument cluster",
+        "Direct start in CNG mode",
+        "Rear parking sensor and reverse camera",
+        "24/7 roadside assistance",
+        "Height-adjustable driver seat",
+        "Single advanced ECU for seamless fuel switching"
+      ],
+      "specs": {
+        "engine_cc": 1199,
+        "fuel_type": "Petrol/CNG",
+        "transmission": "5MT",
+        "seating": 5,
+        "boot_litres": 419
+      },
+      "details_url": "https://cars.tatamotors.com/xpres.html",
+      "_scrape_status": "complete"
+    }
+  ]
+}

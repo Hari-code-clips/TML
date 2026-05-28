@@ -111,5 +111,49 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // EV dark theme — applied when [data-theme="ev"] is on <html>.
+    // Overrides the same M3 surface/text/outline/primary/tertiary tokens
+    // so existing components automatically adopt the dark palette.
+    function ({ addBase }: { addBase: (styles: Record<string, Record<string, string>>) => void }) {
+      addBase({
+        '[data-theme="ev"]': {
+          "--color-surface":                          "#0a0a0a",
+          "--color-surface-dim":                      "#050505",
+          "--color-surface-bright":                   "#111111",
+          "--color-surface-container-lowest":         "#161618",
+          "--color-surface-container-low":            "#1a1a1e",
+          "--color-surface-container":                "#1e1e22",
+          "--color-surface-container-high":           "#222226",
+          "--color-surface-container-highest":        "#26262a",
+          "--color-surface-variant":                  "#2a2a2e",
+          "--color-background":                       "#0a0a0a",
+          "--color-on-surface":                       "#f4f4f6",
+          "--color-on-surface-variant":               "#b8b8be",
+          "--color-on-background":                    "#f4f4f6",
+          "--color-inverse-surface":                  "#dde3f0",
+          "--color-inverse-on-surface":               "#111118",
+          "--color-outline":                          "#606068",
+          "--color-outline-variant":                  "#2a2a2e",
+          "--color-primary":                          "#3ea6ff",
+          "--color-on-primary":                       "#001d38",
+          "--color-primary-container":                "#0a5a9e",
+          "--color-on-primary-container":             "#c8e4ff",
+          "--color-inverse-primary":                  "#004f8e",
+          "--color-secondary":                        "#7dc8fe",
+          "--color-on-secondary":                     "#003353",
+          "--color-secondary-container":              "#004a78",
+          "--color-on-secondary-container":           "#b8deff",
+          "--color-tertiary":                         "#ff5d6c",
+          "--color-on-tertiary":                      "#680010",
+          "--color-tertiary-container":               "#920020",
+          "--color-on-tertiary-container":            "#ffdad8",
+          "--color-error":                            "#ffb4ab",
+          "--color-on-error":                         "#690005",
+          "--color-error-container":                  "#93000a",
+          "--color-on-error-container":               "#ffdad6",
+        },
+      });
+    },
+  ],
 } satisfies Config;

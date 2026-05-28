@@ -48,6 +48,7 @@ interface ModelCardData {
   model_id?: string;
   display_name?: string;
   tagline?: string;
+  tagline_long?: string;
   segment?: string;
   body_style?: string;
   powertrain?: string;
@@ -57,6 +58,8 @@ interface ModelCardData {
   claimed_range_km?: number[] | null;
   variants?: VariantEntry[] | string[] | null;
   colors?: ColorEntry[] | null;
+  key_features?: string[] | null;
+  gallery_image_urls?: string[] | null;
   selected_variant?: { name?: string; features?: string[] } | null;
   on_road_price?: {
     city?: string;
@@ -124,6 +127,15 @@ export default function ModelCard({ data, onSendTurn }: ModelCardProps) {
   const displayName =
     data.display_name ?? modelId.replace(/_/g, " ").toUpperCase();
   const tagline = data.tagline;
+  const taglineLong = data.tagline_long;
+  const keyFeatures = useMemo(
+    () => (data.key_features ?? []).slice(0, 6),
+    [data.key_features],
+  );
+  const galleryUrls = useMemo(
+    () => (data.gallery_image_urls ?? []).slice(0, 3),
+    [data.gallery_image_urls],
+  );
   const variants = useMemo(() => normalizeVariants(data.variants), [data.variants]);
   const colors = useMemo(
     () => (data.colors?.length ? data.colors : FALLBACK_COLORS),
@@ -217,6 +229,32 @@ export default function ModelCard({ data, onSendTurn }: ModelCardProps) {
         )}
       </div>
 
+      {/* Gallery thumbnails (up to 3 scraped images, below hero) */}
+      {galleryUrls.length > 1 && (
+        <div
+          className="flex gap-1 px-1 pb-1 bg-surface-container overflow-x-auto"
+          aria-label="Gallery thumbnails"
+          data-testid="gallery-thumbnails"
+        >
+          {galleryUrls.map((url, idx) => (
+            <div
+              key={idx}
+              className="relative shrink-0 w-24 h-14 bg-surface-container-low rounded overflow-hidden"
+            >
+              <Image
+                src={url}
+                alt={`${displayName} gallery ${idx + 1}`}
+                fill
+                className="object-cover"
+                sizes="96px"
+                unoptimized
+                data-testid="gallery-thumb"
+              />
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="p-unit-lg flex flex-col gap-unit-md">
         {/* 2 — Title + tagline */}
         <header className="flex flex-col gap-[2px]">
@@ -226,6 +264,17 @@ export default function ModelCard({ data, onSendTurn }: ModelCardProps) {
           {tagline && (
             <p className="font-body text-body-md text-on-surface-variant">
               {tagline}
+            </p>
+          )}
+          {taglineLong && (
+            <p
+              className={cn(
+                "font-display font-bold text-body-lg text-on-surface",
+                "italic border-l-4 border-primary pl-unit-md mt-unit-xs",
+              )}
+              data-testid="tagline-long"
+            >
+              &ldquo;{taglineLong}&rdquo;
             </p>
           )}
           {data.fit_reason && (
@@ -249,6 +298,29 @@ export default function ModelCard({ data, onSendTurn }: ModelCardProps) {
               </div>
             ))}
           </dl>
+        )}
+
+        {/* 3b — Key features list (up to 6) */}
+        {keyFeatures.length > 0 && (
+          <section aria-label="Key features" data-testid="key-features-section">
+            <p className="font-mono text-label-mono text-on-surface-variant uppercase tracking-wider mb-unit-xs">
+              Highlights
+            </p>
+            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-[6px]">
+              {keyFeatures.map((feat) => (
+                <li
+                  key={feat}
+                  className="flex items-start gap-unit-xs font-body text-body-sm text-on-surface"
+                  data-testid="key-feature-item"
+                >
+                  <span className="text-primary mt-[2px] shrink-0" aria-hidden="true">
+                    &#10003;
+                  </span>
+                  {feat}
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
 
         {/* 4 — Variant picker */}

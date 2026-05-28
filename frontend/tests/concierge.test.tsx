@@ -198,6 +198,89 @@ describe("ModelCard", () => {
     expect(screen.getByRole("button", { name: /Book a test drive/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Reserve this vehicle/i })).toBeInTheDocument();
   });
+
+  it("renders tagline_long as a quote-styled paragraph", () => {
+    render(
+      <ModelCard
+        data={{
+          model_id: "nexon_ev",
+          display_name: "Nexon EV",
+          tagline_long: "Say hello to the game-changer",
+        }}
+      />,
+    );
+    const el = screen.getByTestId("tagline-long");
+    expect(el).toBeInTheDocument();
+    expect(el.textContent).toContain("Say hello to the game-changer");
+  });
+
+  it("does not render tagline_long block when absent", () => {
+    render(
+      <ModelCard
+        data={{ model_id: "nexon_ev", display_name: "Nexon EV" }}
+      />,
+    );
+    expect(screen.queryByTestId("tagline-long")).toBeNull();
+  });
+
+  it("renders up to 6 key_features items", () => {
+    const features = [
+      "5-star NCAP", "6 airbags", "Sunroof", "ADAS", "Fast Charge", "V2L", "Extra"
+    ];
+    render(
+      <ModelCard
+        data={{
+          model_id: "nexon_ev",
+          display_name: "Nexon EV",
+          key_features: features,
+        }}
+      />,
+    );
+    const items = screen.getAllByTestId("key-feature-item");
+    // cap at 6
+    expect(items).toHaveLength(6);
+    expect(items[0].textContent).toContain("5-star NCAP");
+  });
+
+  it("omits key_features section when none provided", () => {
+    render(
+      <ModelCard
+        data={{ model_id: "nexon_ev", display_name: "Nexon EV" }}
+      />,
+    );
+    expect(screen.queryByTestId("key-features-section")).toBeNull();
+  });
+
+  it("renders gallery thumbnails when gallery_image_urls has multiple entries", () => {
+    render(
+      <ModelCard
+        data={{
+          model_id: "nexon_ev",
+          display_name: "Nexon EV",
+          gallery_image_urls: [
+            "https://s7ap1.scene7.com/is/image/tatamotors/nexon-1",
+            "https://s7ap1.scene7.com/is/image/tatamotors/nexon-2",
+            "https://s7ap1.scene7.com/is/image/tatamotors/nexon-3",
+          ],
+        }}
+      />,
+    );
+    const thumbs = screen.getAllByTestId("gallery-thumb");
+    expect(thumbs).toHaveLength(3);
+  });
+
+  it("does not render gallery row when only 1 image", () => {
+    render(
+      <ModelCard
+        data={{
+          model_id: "nexon_ev",
+          display_name: "Nexon EV",
+          gallery_image_urls: ["https://s7ap1.scene7.com/is/image/tatamotors/nexon-1"],
+        }}
+      />,
+    );
+    expect(screen.queryByTestId("gallery-thumbnails")).toBeNull();
+  });
 });
 
 // ---------------------------------------------------------------------------

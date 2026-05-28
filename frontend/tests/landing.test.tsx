@@ -34,9 +34,15 @@ describe("Landing page", () => {
 });
 
 describe("TopBar component", () => {
-  it('renders "TATA MOTORS" wordmark', () => {
+  it("renders official Tata Motors wordmark image", () => {
     render(<TopBar pageTitle="Sales Concierge" />);
-    expect(screen.getByText("TATA MOTORS")).toBeInTheDocument();
+    // The wordmark is now a Scene7 <img> with alt="Tata Motors"
+    const img = screen.getByRole("img", { name: /tata motors/i });
+    expect(img).toBeInTheDocument();
+    expect(img).toHaveAttribute(
+      "src",
+      expect.stringContaining("s7ap1.scene7.com"),
+    );
   });
 
   it("renders the page title", () => {

@@ -29,6 +29,7 @@ import VisualPayloadRenderer from "@/components/visual/VisualPayloadRenderer";
 import { createSession } from "@/lib/api";
 import { useConversationStore } from "@/lib/store";
 import { useTurnStream } from "@/lib/useTurnStream";
+import { useTheme } from "@/lib/useTheme";
 import {
   createSpeechRecognition,
   type VoiceState,
@@ -51,7 +52,22 @@ export default function ConciergePage() {
     activeSubAgents,
   } = useConversationStore();
 
+  const { theme, setTheme } = useTheme();
   const { send } = useTurnStream(sessionId);
+
+  // ---------------------------------------------------------------------------
+  // EV theme switching: sniff powertrain from visual payload
+  // ---------------------------------------------------------------------------
+  useEffect(() => {
+    if (visualPayload?.type === "model_card") {
+      const powertrain = (visualPayload.data as { powertrain?: string })
+        ?.powertrain ?? "";
+      const isEv =
+        powertrain.toUpperCase() === "EV" ||
+        powertrain.toLowerCase().includes("electric");
+      setTheme(isEv ? "ev" : "default");
+    }
+  }, [visualPayload, setTheme]);
 
   const transcriptEndRef = useRef<HTMLDivElement>(null);
   const [voiceState, setVoiceState] = useState<VoiceState>("idle");
@@ -182,6 +198,7 @@ export default function ConciergePage() {
       <TopBar
         pageTitle="Sales Concierge"
         rightSlot={<EntityBadge entity="PROSPECT" />}
+        evTheme={theme === "ev"}
       />
 
       {/* Main content area */}

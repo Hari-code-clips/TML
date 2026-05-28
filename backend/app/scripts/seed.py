@@ -1,73 +1,126 @@
-"""Seed script — upserts catalog models and demo customers/vehicles from catalog_seed.json."""
+"""Seed script — upserts catalog models and demo customers/vehicles.
 
+Merges data/catalog_scraped.json over data/catalog_seed.json keyed by id.
+Scraped data wins where present; seed fills structural gaps.
+
+Usage:
+    python -m app.scripts.seed           # upsert only
+    python -m app.scripts.seed --reset   # truncate model_catalog first, then upsert
+"""
+
+import argparse
 import asyncio
 import json
 from datetime import date, timedelta
 from pathlib import Path
 
+from sqlalchemy import text
 from sqlalchemy.dialects.postgresql import insert
 
 from app.db.models import Customer, ModelCatalog, Vehicle
 from app.db.session import AsyncSessionLocal
 
-_DATA_FILE = Path(__file__).parents[3] / "data" / "catalog_seed.json"
+_DATA_DIR = Path(__file__).parents[3] / "data"
+_SEED_FILE = _DATA_DIR / "catalog_seed.json"
+_SCRAPED_FILE = _DATA_DIR / "catalog_scraped.json"
 
 
 def _warranty_until(purchase_date: str, warranty_months_remaining: int) -> date:
     """Compute warranty_until date from purchase date and remaining months."""
     pd = date.fromisoformat(purchase_date)
-    # approximate: add remaining months as 30-day periods
     return pd + timedelta(days=warranty_months_remaining * 30)
 
 
-async def seed() -> None:
-    """Read catalog_seed.json and upsert all models, customers, and vehicles."""
-    with _DATA_FILE.open() as f:
-        data = json.load(f)
+def _merge_catalog() -> list[dict]:
+    """Merge scraped catalog over seed catalog keyed by model id.
 
-    models = data["models"]
-    customers = data["demo_customers"]
+    Scraped fields win where present. Seed provides structural defaults
+    (hero_image_key derived from URL, battery_kwh_options, claimed_range_km)
+    when the scraper did not capture them.
+    """
+    with _SEED_FILE.open() as f:
+        seed_data = json.load(f)
+    seed_models: list[dict] = seed_data.get("models", [])
+
+    scraped_models: list[dict] = []
+    if _SCRAPED_FILE.exists():
+        with _SCRAPED_FILE.open() as f:
+            scraped_data = json.load(f)
+        scraped_models = scraped_data.get("models", [])
+
+    # Index seed by id for O(1) lookup
+    seed_by_id: dict[str, dict] = {m["id"]: m for m in seed_models}
+    # Index scraped by id
+    scraped_by_id: dict[str, dict] = {m["id"]: m for m in scraped_models}
+
+    # Union of all ids, scraped data wins
+    all_ids: list[str] = list(dict.fromkeys(
+        [m["id"] for m in seed_models] + [m["id"] for m in scraped_models]
+    ))
+
+    merged: list[dict] = []
+    for mid in all_ids:
+        seed_m = seed_by_id.get(mid, {})
+        scraped_m = scraped_by_id.get(mid, {})
+
+        # Start from seed, overlay with scraped
+        combined: dict = {**seed_m, **scraped_m}
+
+        # hero_image_key: derive from hero_image_url (scraped) if key not in seed
+        if not combined.get("hero_image_key") and combined.get("hero_image_url"):
+            url = combined["hero_image_url"]
+            # Scene7 URLs: https://s7ap1.scene7.com/is/image/tatamotors/<key>
+            if "/is/image/tatamotors/" in url:
+                combined["hero_image_key"] = url.split("/is/image/tatamotors/")[-1].split("?")[0]
+            elif "/is/image/tatapassenger/" in url:
+                combined["hero_image_key"] = url.split("/is/image/tatapassenger/")[-1].split("?")[0]
+
+        merged.append(combined)
+
+    return merged, seed_data.get("demo_customers", [])
+
+
+async def seed(reset: bool = False) -> None:
+    """Read and merge catalog files, then upsert all models, customers, and vehicles."""
+    models, customers = _merge_catalog()
 
     async with AsyncSessionLocal() as session:
+        if reset:
+            # Truncate model_catalog (cascade not needed — no FK deps on it)
+            await session.execute(text("TRUNCATE TABLE model_catalog"))
+            await session.commit()
+            print("Truncated model_catalog.")
+
         # --- model_catalog ---
         for m in models:
+            values = {
+                "id": m["id"],
+                "display_name": m["display_name"],
+                "tagline": m.get("tagline"),
+                "tagline_long": m.get("tagline_long"),
+                "body_style": m.get("body_style"),
+                "segment": m.get("segment"),
+                "powertrain": m.get("powertrain"),
+                "starting_price_inr": m.get("starting_price_inr"),
+                "hero_image_key": m.get("hero_image_key"),
+                "nav_image_key": m.get("nav_image_key"),
+                "details_url": m.get("details_url"),
+                "book_url": m.get("book_url"),
+                "battery_kwh_options": m.get("battery_kwh_options"),
+                "claimed_range_km": m.get("claimed_range_km"),
+                "variants": m.get("variants"),
+                "colors": m.get("colors"),
+                "key_features": m.get("key_features"),
+                "specs": m.get("specs"),
+                "gallery_image_urls": m.get("gallery_image_urls"),
+                "raw": m,
+            }
             stmt = (
                 insert(ModelCatalog)
-                .values(
-                    id=m["id"],
-                    display_name=m["display_name"],
-                    tagline=m.get("tagline"),
-                    body_style=m.get("body_style"),
-                    segment=m.get("segment"),
-                    powertrain=m.get("powertrain"),
-                    starting_price_inr=m.get("starting_price_inr"),
-                    hero_image_key=m.get("hero_image_key"),
-                    nav_image_key=m.get("nav_image_key"),
-                    details_url=m.get("details_url"),
-                    book_url=m.get("book_url"),
-                    battery_kwh_options=m.get("battery_kwh_options"),
-                    claimed_range_km=m.get("claimed_range_km"),
-                    variants=m.get("variants"),
-                    raw=m,
-                )
+                .values(**values)
                 .on_conflict_do_update(
                     index_elements=["id"],
-                    set_={
-                        "display_name": m["display_name"],
-                        "tagline": m.get("tagline"),
-                        "body_style": m.get("body_style"),
-                        "segment": m.get("segment"),
-                        "powertrain": m.get("powertrain"),
-                        "starting_price_inr": m.get("starting_price_inr"),
-                        "hero_image_key": m.get("hero_image_key"),
-                        "nav_image_key": m.get("nav_image_key"),
-                        "details_url": m.get("details_url"),
-                        "book_url": m.get("book_url"),
-                        "battery_kwh_options": m.get("battery_kwh_options"),
-                        "claimed_range_km": m.get("claimed_range_km"),
-                        "variants": m.get("variants"),
-                        "raw": m,
-                    },
+                    set_={k: v for k, v in values.items() if k != "id"},
                 )
             )
             await session.execute(stmt)
@@ -142,4 +195,11 @@ async def seed() -> None:
 
 
 if __name__ == "__main__":
-    asyncio.run(seed())
+    parser = argparse.ArgumentParser(description="Seed the Tata Concierge database.")
+    parser.add_argument(
+        "--reset",
+        action="store_true",
+        help="Truncate model_catalog before seeding (destructive).",
+    )
+    args = parser.parse_args()
+    asyncio.run(seed(reset=args.reset))
