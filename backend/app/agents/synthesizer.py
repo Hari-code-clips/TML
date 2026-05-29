@@ -143,6 +143,23 @@ def _build_model_card_data(model: dict, llm_overlay: dict | None = None) -> dict
 _PROMPT_PATH = Path(__file__).parent / "prompts" / "synthesizer.md"
 
 
+# BCP-47 → human-readable language name, used to instruct the LLM what
+# script to reply in. Covers the languages Sarvam's bulbul:v2 supports;
+# adding a new entry here is sufficient to enable a new UI language.
+_LANGUAGE_NAME: dict[str, str] = {
+    "en-IN": "English (India)",
+    "hi-IN": "Hindi",
+    "ta-IN": "Tamil",
+    "te-IN": "Telugu",
+    "mr-IN": "Marathi",
+    "bn-IN": "Bengali",
+    "kn-IN": "Kannada",
+    "ml-IN": "Malayalam",
+    "gu-IN": "Gujarati",
+    "pa-IN": "Punjabi",
+}
+
+
 def _load_prompt() -> str:
     if _PROMPT_PATH.exists():
         return _PROMPT_PATH.read_text(encoding="utf-8")
@@ -225,6 +242,13 @@ async def _pick_visual_payload(
                 data = structured
             return {"type": hint, "data": data, "layout_hint": "right_panel"}
 
+        if hint == "dealer_handoff":
+            # Sales agent puts the handoff_to_dealer tool result on the
+            # `dealer_handoff` field of its structured output. Strip the rest
+            # so the visual payload renders the handoff bundle exclusively.
+            bundle = structured.get("dealer_handoff") or structured
+            return {"type": hint, "data": bundle, "layout_hint": "right_panel"}
+
         return {"type": hint, "data": structured, "layout_hint": "right_panel"}
 
     return None
@@ -239,6 +263,22 @@ async def run_synthesizer(state: ConciergeState) -> dict:
     turn_id = state.get("turn_id")
 
     system_prompt = _load_prompt()
+    # Locale steering — append a small instruction so the LLM replies in
+    # the customer's chosen language. Tool / agent OUTPUTS stay in English
+    # internally (so structured JSON, model_ids, amounts stay parsable),
+    # but the final_message string is rendered in `locale`.
+    locale = (state.get("locale") or "en-IN").strip()
+    language_name = _LANGUAGE_NAME.get(locale, "English (India)")
+    if locale != "en-IN":
+        system_prompt += (
+            f"\n\n## Language\n\n"
+            f"Reply to the customer in **{language_name}** (BCP-47 `{locale}`). "
+            f"Use the {language_name} script natively. Keep model names, variant "
+            f"names, prices in INR, and tool/agent identifiers exactly as they "
+            f"appear in the sub-agent outputs — translate the surrounding prose, "
+            f"not the proper nouns or numbers."
+        )
+
     user_content = _format_sub_agent_context(state)
 
     # Collect all pending confirmations from sub-agent outputs

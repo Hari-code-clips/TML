@@ -8,6 +8,7 @@ import { cn } from "@/lib/cn";
 import { useAuth } from "@/lib/auth";
 import { usePlus } from "@/lib/usePlus";
 import PersonaSwitcher from "@/components/admin/PersonaSwitcher";
+import LanguagePicker from "@/components/design-system/LanguagePicker";
 
 // Official Tata Motors wordmark from Scene7 CDN — white via CSS filter
 const WORDMARK_SRC =
@@ -214,8 +215,23 @@ export default function TopBar({
           </nav>
         )}
 
-        {/* Right: PersonaSwitcher + bell + avatar */}
+        {/* Right: Showcase + PersonaSwitcher + bell + avatar */}
         <div className="flex items-center gap-unit-sm">
+          {/* Presenter-mode link — visible from every page that uses TopBar
+              so the demo navigator is reachable through nav, not just the
+              floating pill. */}
+          <Link
+            href="/showcase"
+            aria-label="Open feature showcase"
+            data-testid="topbar-showcase-link"
+            className="hidden sm:flex items-center gap-1 px-unit-md py-[6px] rounded-full border border-primary/50 text-primary font-mono text-[10px] uppercase tracking-widest hover:bg-primary/10 transition-colors"
+          >
+            <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+              auto_awesome
+            </span>
+            Showcase
+          </Link>
+          <LanguagePicker />
           {rightSlot}
           <PersonaSwitcher />
           {/* Bell icon */}

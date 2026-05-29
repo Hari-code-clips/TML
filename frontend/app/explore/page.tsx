@@ -21,6 +21,7 @@ import { useConversationStore } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
 import PersonaSwitcher from "@/components/admin/PersonaSwitcher";
 import { usePlus } from "@/lib/usePlus";
+import { HERO_BACKDROP_NEUTRAL } from "@/lib/model-colors";
 
 // Scene7 hero URL builder. `fit=crop` breaks several Tata Scene7 presets
 // (e.g. $T3x4-S$, $HC-264-129-D$) with 403, so we omit it. `fmt=avif-alpha`
@@ -45,24 +46,33 @@ interface ModelEntry {
   heroKey: string;
 }
 
-// ALL 16 heroKeys verified HTTP 200 against
-// https://s7ap1.scene7.com/is/image/tatamotors/<key>?$BA-1920-925-D$
+// Hero keys verified HTTP 200 against
+//   https://s7ap1.scene7.com/is/image/tatamotors/<key>?$BA-1920-925-D$
 // Sourced from data/catalog_scraped.json — do NOT invent keys here.
+//
+// Ex-showroom starting prices in whole rupees (so 1289000 → ₹12.89L), cross-
+// verified against cars.tatamotors.com / ev.tatamotors.com and CarDekho on
+// 2026-05-29. Harrier ICE uses the Nitro Crimson side-profile banner — NOT
+// `1920x925-h-s` (the Hyperion marketing poster) — so the framing stays
+// consistent across the Featured row.
 const MODELS: ModelEntry[] = [
   { id: "sierra",       label: "Sierra",      tagline: "The legend returns.",            powertrain: "ICE", price: 1149000, heroKey: "sierra-new-web" },
-  { id: "harrier_ice",  label: "Harrier",     tagline: "We are Warriors, We are Harriers.", powertrain: "ICE", price: 1599000, heroKey: "1920x925-h-s" },
-  { id: "harrier_ev",   label: "Harrier.ev",  tagline: "Power. Reimagined.",             powertrain: "EV",  price: 2199000, heroKey: "harrier-ev-nav" },
-  { id: "safari",       label: "Safari",      tagline: "Reclaim your life.",             powertrain: "ICE", price: 1599000, heroKey: "safari-red-dark-navigation" },
-  { id: "nexon_ice",    label: "Nexon",       tagline: "It's #WayAhead.",                powertrain: "ICE", price: 800000,  heroKey: "navigation-2" },
-  { id: "nexon_ev",     label: "Nexon.ev",    tagline: "Drive Better Tomorrow.",         powertrain: "EV",  price: 1499000, heroKey: "oxide" },
+  // `1920x925-harrier-nitro-crimson` was the right key on 2026-05-28, but
+  // Tata swapped that asset server-side to a Hyperion marketing poster.
+  // `nitro-crimson-navigation` still serves a clean side-profile on white.
+  { id: "harrier_ice",  label: "Harrier",     tagline: "We are Warriors, We are Harriers.", powertrain: "ICE", price: 1289000, heroKey: "nitro-crimson-navigation" },
+  { id: "harrier_ev",   label: "Harrier.ev",  tagline: "Power. Reimagined.",             powertrain: "EV",  price: 2149000, heroKey: "harrier-ev-nav" },
+  { id: "safari",       label: "Safari",      tagline: "Reclaim your life.",             powertrain: "ICE", price: 1329000, heroKey: "safari-red-dark-navigation" },
+  { id: "nexon_ice",    label: "Nexon",       tagline: "It's #WayAhead.",                powertrain: "ICE", price: 736000,  heroKey: "navigation-2" },
+  { id: "nexon_ev",     label: "Nexon.ev",    tagline: "Drive Better Tomorrow.",         powertrain: "EV",  price: 1249000, heroKey: "oxide" },
   { id: "punch_ice",    label: "Punch",       tagline: "The no-compromise SUV.",         powertrain: "ICE", price: 564000,  heroKey: "d-home-new-punch-banner-new" },
-  { id: "punch_ev",     label: "Punch.ev",    tagline: "Empowered Mobility.",            powertrain: "EV",  price: 999000,  heroKey: "punch-ev-fearlessyellow-new" },
-  { id: "curvv_ice",    label: "Curvv",       tagline: "Where SUV muscle meets coupé finesse.", powertrain: "ICE", price: 969000,  heroKey: "home-banner-without-price" },
+  { id: "punch_ev",     label: "Punch.ev",    tagline: "Empowered Mobility.",            powertrain: "EV",  price: 969000,  heroKey: "punch-ev-fearlessyellow-new" },
+  { id: "curvv_ice",    label: "Curvv",       tagline: "Where SUV muscle meets coupé finesse.", powertrain: "ICE", price: 970000,  heroKey: "home-banner-without-price" },
   { id: "curvv_ev",     label: "Curvv.ev",    tagline: "Drive the Curvv.",               powertrain: "EV",  price: 1699000, heroKey: "curvv-ev" },
-  { id: "altroz",       label: "Altroz",      tagline: "Feel Special.",                  powertrain: "ICE", price: 665000,  heroKey: "altroz-homepage-banner-desktop" },
-  { id: "tiago_ice",    label: "Tiago",       tagline: "It's Seriously fun.",            powertrain: "ICE", price: 535000,  heroKey: "mysticseadt" },
-  { id: "tiago_ev",     label: "Tiago.ev",    tagline: "It's Effortless.",               powertrain: "EV",  price: 799000,  heroKey: "tiago-ev-xz-tropical-mist" },
-  { id: "tigor_ice",    label: "Tigor",       tagline: "Sedan for the Stars.",           powertrain: "ICE", price: 600000,  heroKey: "navigation-4" },
+  { id: "altroz",       label: "Altroz",      tagline: "Feel Special.",                  powertrain: "ICE", price: 629000,  heroKey: "altroz-homepage-banner-desktop" },
+  { id: "tiago_ice",    label: "Tiago",       tagline: "It's Seriously fun.",            powertrain: "ICE", price: 469000,  heroKey: "mysticseadt" },
+  { id: "tiago_ev",     label: "Tiago.ev",    tagline: "It's Effortless.",               powertrain: "EV",  price: 699000,  heroKey: "tiago-ev-xz-tropical-mist" },
+  { id: "tigor_ice",    label: "Tigor",       tagline: "Sedan for the Stars.",           powertrain: "ICE", price: 555000,  heroKey: "navigation-4" },
   { id: "tigor_ev",     label: "Tigor.ev",    tagline: "Drive Effortless.",              powertrain: "EV",  price: 1249000, heroKey: "tigor-ve-xz-magnetic-red" },
   { id: "xpres",        label: "XPRES",       tagline: "Built for Fleet.",               powertrain: "ICE", price: 559000,  heroKey: "new-xpres-banner-desktop" },
 ];
@@ -75,9 +85,13 @@ const FEATURED: ModelEntry[] = [
 
 const FEATURED_LABELS = ["EV Spotlight", "Best Selling", "What's New"];
 
+// Indian lakh = 1,00,000 rupees. The old version divided by 10,00,000 in
+// the first branch which rendered ₹16.99L as "₹1.70L" — the source of the
+// "prices are very much wrong" complaint. Always divide by one lakh.
 function formatPrice(p: number): string {
-  if (p >= 10_00_000) return `₹${(p / 10_00_000).toFixed(2)}L`;
-  if (p >= 1_00_000) return `₹${(p / 1_00_000).toFixed(1)}L`;
+  const lakhs = p / 100_000;
+  if (lakhs >= 100) return `₹${(lakhs / 100).toFixed(2)}Cr`;
+  if (lakhs >= 1)   return `₹${lakhs.toFixed(2)}L`;
   return `₹${p.toLocaleString("en-IN")}`;
 }
 
@@ -230,20 +244,27 @@ function FeaturedSpotlight({ onModelClick }: { onModelClick: (id: string) => voi
             onClick={() => onModelClick(model.id)}
             data-testid={`featured-card-${model.id}`}
           >
-            <div className="relative h-56 bg-surface-container">
+            {/* Uniform subtle radial backdrop so all three cards share the
+                same tone regardless of the source image's intrinsic
+                background. The gradient is exported from @/lib/model-colors
+                so every hero-image surface uses the same tone. */}
+            <div
+              className="relative h-56 overflow-hidden"
+              style={{ background: HERO_BACKDROP_NEUTRAL }}
+            >
               <Image
-                src={scene7Url(model.heroKey, "$T3x4-S$")}
+                src={scene7Url(model.heroKey, "$HC-264-129-D$")}
                 alt={model.label}
                 fill
                 unoptimized
-                className="object-cover group-hover:scale-105 transition-transform duration-500"
+                className="object-cover object-center scale-[1.05] group-hover:scale-[1.12] transition-transform duration-500"
                 onError={(e) => {
                   (e.currentTarget as HTMLImageElement).style.opacity = "0.3";
                 }}
               />
               <div
-                className="absolute inset-0"
-                style={{ background: "linear-gradient(to top, rgba(10,15,18,0.7) 0%, transparent 50%)" }}
+                className="absolute inset-0 pointer-events-none"
+                style={{ background: "linear-gradient(to top, rgba(10,15,18,0.55) 0%, transparent 45%)" }}
               />
               <span className="absolute top-3 left-3 font-mono text-[9px] uppercase tracking-widest text-primary bg-surface/80 px-2 py-0.5 rounded-full">
                 {FEATURED_LABELS[idx]}
@@ -298,7 +319,10 @@ function ModelCard({ model, onClick }: { model: ModelEntry; onClick: () => void 
       onClick={onClick}
       data-testid={`model-card-${model.id}`}
     >
-      <div className="relative h-36 bg-surface-container">
+      <div
+        className="relative h-36 overflow-hidden"
+        style={{ background: HERO_BACKDROP_NEUTRAL }}
+      >
         <Image
           src={scene7Url(model.heroKey, "$HC-264-129-D$")}
           alt={model.label}

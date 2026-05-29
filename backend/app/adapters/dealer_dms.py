@@ -8,6 +8,8 @@ No real HTTP.
 from __future__ import annotations
 
 import hashlib
+
+from app.adapters._resilience import with_resilience
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
@@ -37,6 +39,7 @@ def _hash_int(seed: str, n: int) -> int:
     return h % n
 
 
+@with_resilience(name="dealer_dms.get_service_status")
 async def get_service_status(vin: str) -> dict:
     """Live service center status — deterministic by VIN."""
     h = _hash_int(vin, 1_000_000)
@@ -61,6 +64,7 @@ async def get_service_status(vin: str) -> dict:
     }
 
 
+@with_resilience(name="dealer_dms.get_service_slots")
 async def get_service_slots(
     city: str,
     model_id: str,

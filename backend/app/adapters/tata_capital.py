@@ -10,6 +10,8 @@ import math
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
+from app.adapters._resilience import with_resilience
+
 
 # Fixed rate for this build (matches AGENTS.md §3 sample turn: 8.85%)
 _ANNUAL_RATE_PCT = 8.85
@@ -26,6 +28,7 @@ def _emi(principal: int, monthly_rate: float, tenure_months: int) -> int:
     return round(emi)
 
 
+@with_resilience(name="tata_capital.get_emi_quote")
 async def get_emi_quote(
     on_road_inr: int,
     down_payment_inr: int,
@@ -115,6 +118,12 @@ async def get_exchange_valuation(
     }
 
 
+@with_resilience(
+    name="tata_capital.apply_for_loan",
+    # Loan submission is a write — be more conservative with retries.
+    max_attempts=2,
+    failure_threshold=3,
+)
 async def apply_for_loan(
     customer_id: str,
     on_road_inr: int,

@@ -31,9 +31,9 @@
       "body_style": "SUV",
       "segment": "midsize_suv",
       "powertrain": "ICE",
-      "starting_price_inr": 1599000,
+      "starting_price_inr": 1289000,
       "tata_model_id": "5-20YZDK9O",
-      "hero_image_key": "1920x925-h-s",
+      "hero_image_key": "1920x925-harrier-nitro-crimson",
       "nav_image_key": "nitro-crimson-navigation",
       "details_url": "https://cars.tatamotors.com/harrier/ice.html",
       "book_url": "https://cars.tatamotors.com/click-to-drive.html?modelId=5-20YZDK9O"
@@ -45,9 +45,15 @@
       "body_style": "SUV",
       "segment": "midsize_suv",
       "powertrain": "EV",
-      "starting_price_inr": 2199000,
-      "battery_kwh_options": [65, 75],
-      "claimed_range_km": [505, 622],
+      "starting_price_inr": 2149000,
+      "battery_kwh_options": [
+        65,
+        75
+      ],
+      "claimed_range_km": [
+        505,
+        622
+      ],
       "hero_image_key": "harrier-ev-nav",
       "nav_image_key": "harrier-ev-nav",
       "details_url": "https://ev.tatamotors.com/harrier/ev/overview.html"
@@ -59,7 +65,7 @@
       "body_style": "SUV",
       "segment": "premium_suv",
       "powertrain": "ICE",
-      "starting_price_inr": 1599000,
+      "starting_price_inr": 1329000,
       "tata_model_id": "5-20YZDK9N",
       "hero_image_key": "safari-red-dark-navigation",
       "nav_image_key": "safari-red-dark-navigation",
@@ -73,7 +79,7 @@
       "body_style": "SUV",
       "segment": "compact_suv",
       "powertrain": "ICE",
-      "starting_price_inr": 800000,
+      "starting_price_inr": 736000,
       "tata_model_id": "1-TGW7UPH",
       "hero_image_key": "navigation-2",
       "nav_image_key": "navigation-2",
@@ -87,10 +93,20 @@
       "body_style": "SUV",
       "segment": "compact_suv",
       "powertrain": "EV",
-      "starting_price_inr": 1499000,
-      "battery_kwh_options": [30, 45],
-      "claimed_range_km": [325, 489],
-      "variants": ["Creative+ MR", "Empowered+ LR", "Empowered+ LR Stealth"],
+      "starting_price_inr": 1249000,
+      "battery_kwh_options": [
+        30,
+        45
+      ],
+      "claimed_range_km": [
+        325,
+        489
+      ],
+      "variants": [
+        "Creative+ MR",
+        "Empowered+ LR",
+        "Empowered+ LR Stealth"
+      ],
       "hero_image_key": "oxide",
       "nav_image_key": "oxide",
       "details_url": "https://ev.tatamotors.com/nexon/ev.html"
@@ -118,9 +134,15 @@
       "body_style": "SUV",
       "segment": "micro_suv",
       "powertrain": "EV",
-      "starting_price_inr": 999000,
-      "battery_kwh_options": [25, 35],
-      "claimed_range_km": [315, 421],
+      "starting_price_inr": 969000,
+      "battery_kwh_options": [
+        25,
+        35
+      ],
+      "claimed_range_km": [
+        315,
+        421
+      ],
       "hero_image_key": "punch-ev-fearlessyellow-new",
       "nav_image_key": "punch-ev-fearlessyellow-new",
       "details_url": "https://ev.tatamotors.com/punch/ev.html"
@@ -132,7 +154,7 @@
       "body_style": "Hatchback",
       "segment": "premium_hatch",
       "powertrain": "ICE",
-      "starting_price_inr": 665000,
+      "starting_price_inr": 629000,
       "tata_model_id": "1-1NR5UKP5",
       "hero_image_key": "altroz-homepage-banner-desktop",
       "nav_image_key": "all-new-altroz-navigation",
@@ -146,7 +168,7 @@
       "body_style": "Hatchback",
       "segment": "entry_hatch",
       "powertrain": "ICE",
-      "starting_price_inr": 535000,
+      "starting_price_inr": 469000,
       "tata_model_id": "1-FFSXOSX",
       "hero_image_key": "homepage",
       "nav_image_key": "mysticseadt",
@@ -160,9 +182,15 @@
       "body_style": "Hatchback",
       "segment": "entry_hatch",
       "powertrain": "EV",
-      "starting_price_inr": 799000,
-      "battery_kwh_options": [19.2, 24],
-      "claimed_range_km": [223, 315],
+      "starting_price_inr": 699000,
+      "battery_kwh_options": [
+        19.2,
+        24
+      ],
+      "claimed_range_km": [
+        223,
+        315
+      ],
       "hero_image_key": "tiago-ev-xz-tropical-mist",
       "nav_image_key": "tiago-ev-xz-tropical-mist",
       "details_url": "https://ev.tatamotors.com/tiago/ev.html"
@@ -174,7 +202,7 @@
       "body_style": "Coupe-SUV",
       "segment": "compact_suv",
       "powertrain": "ICE",
-      "starting_price_inr": 969000,
+      "starting_price_inr": 970000,
       "tata_model_id": "5-27QDCBJB",
       "hero_image_key": "home-banner-without-price",
       "nav_image_key": "navigation-5",
@@ -189,9 +217,22 @@
       "segment": "compact_suv",
       "powertrain": "EV",
       "starting_price_inr": 1699000,
-      "battery_kwh_options": [45, 55],
-      "claimed_range_km": [430, 585],
-      "variants": ["Pure 45", "Adventure 45", "Empowered 45", "Empowered X 55", "Empowered X 55 Dark", "Accomplished X 55"],
+      "battery_kwh_options": [
+        45,
+        55
+      ],
+      "claimed_range_km": [
+        430,
+        585
+      ],
+      "variants": [
+        "Pure 45",
+        "Adventure 45",
+        "Empowered 45",
+        "Empowered X 55",
+        "Empowered X 55 Dark",
+        "Accomplished X 55"
+      ],
       "hero_image_key": "curvv-ev",
       "nav_image_key": "curvv-ev",
       "details_url": "https://ev.tatamotors.com/curvv/ev.html"
@@ -203,7 +244,7 @@
       "body_style": "Sedan",
       "segment": "compact_sedan",
       "powertrain": "ICE",
-      "starting_price_inr": 600000,
+      "starting_price_inr": 555000,
       "tata_model_id": "1-PE5P731",
       "hero_image_key": "homepage-1",
       "nav_image_key": "navigation-4",
@@ -218,8 +259,12 @@
       "segment": "compact_sedan",
       "powertrain": "EV",
       "starting_price_inr": 1249000,
-      "battery_kwh_options": [26],
-      "claimed_range_km": [315],
+      "battery_kwh_options": [
+        26
+      ],
+      "claimed_range_km": [
+        315
+      ],
       "hero_image_key": "tigor-ve-xz-magnetic-red",
       "nav_image_key": "tigor-ve-xz-magnetic-red",
       "details_url": "https://ev.tatamotors.com/tigor/ev.html"
@@ -285,7 +330,13 @@
       }
     }
   ],
-  "subscription_cities": ["Bengaluru", "Mumbai", "Delhi-NCR", "Hyderabad", "Pune"],
+  "subscription_cities": [
+    "Bengaluru",
+    "Mumbai",
+    "Delhi-NCR",
+    "Hyderabad",
+    "Pune"
+  ],
   "partner_endpoints": {
     "finance": "Tata Capital (passenger car loans, merged with Tata Motors Finance Oct 2024)",
     "insurance": "Tata AIG General Insurance",

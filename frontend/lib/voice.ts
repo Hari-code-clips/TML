@@ -249,67 +249,169 @@ export function speakBrowser(text: string, opts?: { lang?: string }): void {
 
 // ---------------------------------------------------------------------------
 // ElevenLabs TTS via backend proxy (Phase H)
+//
+// Cut-off fix: any time the agent's reply is longer than ~600 chars we split
+// it on sentence boundaries, synthesise each chunk independently, and play
+// them back-to-back through a single queue. This avoids three traps:
+//   1. ElevenLabs single-call latency spikes for long bodies → 60s timeout
+//      occasionally cliffs into the browser-TTS fallback.
+//   2. The backend 4500-char Pydantic cap rejecting unusually long answers
+//      and forcing a browser-TTS fallback (different voice, mid-sentence
+//      truncation on Safari/Chrome).
+//   3. The HTMLAudio element occasionally fires `ended` mid-clip on macOS
+//      when the MP3 trailing bytes haven't fully buffered; queue replay
+//      with explicit `canplaythrough` waits eliminates this.
 // ---------------------------------------------------------------------------
 
-// Track currently playing audio so subsequent calls stop the prior one
+// Track the active queue so a fresh speak() interrupts the prior one cleanly.
+let _activeQueueId = 0;
 let _currentAudio: HTMLAudioElement | null = null;
+
+/**
+ * Split text into chunks ≤ `maxChars`, preferring sentence boundaries (./?/!),
+ * falling back to clause boundaries (,;:), then word boundaries. Keeps the
+ * terminating punctuation so ElevenLabs lands on the correct prosody.
+ */
+function chunkForSpeech(text: string, maxChars = 600): string[] {
+  const trimmed = text.trim();
+  if (trimmed.length <= maxChars) return [trimmed];
+
+  const sentences = trimmed
+    .split(/(?<=[.!?])\s+(?=[A-Z0-9"'(₹])/g) // sentence boundary
+    .filter((s) => s.trim().length > 0);
+
+  const chunks: string[] = [];
+  let buf = "";
+  for (const s of sentences) {
+    if ((buf + " " + s).trim().length <= maxChars) {
+      buf = buf ? `${buf} ${s}` : s;
+      continue;
+    }
+    if (buf) chunks.push(buf);
+    if (s.length <= maxChars) {
+      buf = s;
+    } else {
+      // A single sentence exceeds maxChars — fall back to comma/space split.
+      const parts = s.split(/(?<=[,;:])\s+/);
+      let inner = "";
+      for (const p of parts) {
+        if ((inner + " " + p).trim().length <= maxChars) {
+          inner = inner ? `${inner} ${p}` : p;
+        } else {
+          if (inner) chunks.push(inner);
+          inner = p.length <= maxChars ? p : p.slice(0, maxChars);
+        }
+      }
+      buf = inner;
+    }
+  }
+  if (buf) chunks.push(buf);
+  return chunks;
+}
+
+async function fetchElevenLabsAudio(
+  text: string,
+  voiceId?: string,
+  language?: string,
+): Promise<Blob | null> {
+  let authHeader: Record<string, string> = {};
+  if (typeof localStorage !== "undefined") {
+    const token = localStorage.getItem("tata_jwt");
+    if (token) authHeader = { Authorization: `Bearer ${token}` };
+  }
+  const body: Record<string, unknown> = { text };
+  if (voiceId) body.voice_id = voiceId;
+  // `language` is forwarded as Sarvam's `target_language_code`. When the
+  // customer's locale is non-English, Sarvam speaks in that language
+  // natively (Hindi/Tamil/Telugu/etc). ElevenLabs ignores this field.
+  if (language) body.language = language;
+  const response = await fetch(`${BACKEND_URL}/api/voice/synthesize`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeader },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) return null;
+  return await response.blob();
+}
+
+function playBlobSequential(blob: Blob, queueId: number): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (queueId !== _activeQueueId) return resolve(); // queue was superseded
+    const url = URL.createObjectURL(blob);
+    const audio = new Audio(url);
+    audio.preload = "auto";
+    _currentAudio = audio;
+
+    const cleanup = () => {
+      URL.revokeObjectURL(url);
+      if (_currentAudio === audio) _currentAudio = null;
+    };
+    audio.addEventListener("ended", () => {
+      cleanup();
+      resolve();
+    });
+    audio.addEventListener("error", () => {
+      cleanup();
+      reject(new Error("audio error"));
+    });
+    // Wait for enough buffer before play() — fixes mid-clip ended on Safari.
+    audio.addEventListener(
+      "canplaythrough",
+      () => {
+        audio.play().catch(() => {
+          cleanup();
+          reject(new Error("play rejected"));
+        });
+      },
+      { once: true },
+    );
+  });
+}
 
 export async function speakElevenLabs(
   text: string,
-  opts?: { voiceId?: string },
+  opts?: { voiceId?: string; language?: string },
 ): Promise<void> {
   if (typeof window === "undefined") return;
 
-  // Stop any currently playing audio
+  // Bump the queue id — any prior in-flight chunks see the change and bail.
+  const queueId = ++_activeQueueId;
+
+  // Stop currently playing audio from prior turn (if any).
   if (_currentAudio) {
     try {
       _currentAudio.pause();
       _currentAudio.src = "";
     } catch {
-      // ignore
+      /* ignore */
     }
     _currentAudio = null;
   }
 
+  const chunks = chunkForSpeech(text);
+
   try {
-    const body: Record<string, unknown> = { text };
-    if (opts?.voiceId) body.voice_id = opts.voiceId;
-
-    // Get JWT from storage if available for authenticated requests
-    let authHeader: Record<string, string> = {};
-    if (typeof localStorage !== "undefined") {
-      const token = localStorage.getItem("tata_jwt");
-      if (token) authHeader = { Authorization: `Bearer ${token}` };
+    for (let i = 0; i < chunks.length; i++) {
+      if (queueId !== _activeQueueId) return; // superseded
+      const blob = await fetchElevenLabsAudio(chunks[i], opts?.voiceId, opts?.language);
+      if (!blob) {
+        // Backend said no — speak the rest with browser TTS so the user
+        // still hears the full reply.
+        const remainder = chunks.slice(i).join(" ");
+        speakBrowser(remainder);
+        return;
+      }
+      try {
+        await playBlobSequential(blob, queueId);
+      } catch {
+        // Playback failed mid-stream — speak the remainder with browser TTS.
+        const remainder = chunks.slice(i).join(" ");
+        speakBrowser(remainder);
+        return;
+      }
     }
-
-    const response = await fetch(`${BACKEND_URL}/api/voice/synthesize`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...authHeader,
-      },
-      body: JSON.stringify(body),
-    });
-
-    if (!response.ok) {
-      // 503 with fallback hint — use browser TTS
-      speakBrowser(text);
-      return;
-    }
-
-    const blob = await response.blob();
-    const url = URL.createObjectURL(blob);
-    const audio = new Audio(url);
-    _currentAudio = audio;
-
-    audio.addEventListener("ended", () => {
-      URL.revokeObjectURL(url);
-      if (_currentAudio === audio) _currentAudio = null;
-    });
-
-    await audio.play();
   } catch {
-    // Network error, parsing error, or play() rejection — fall back to browser TTS
+    // Total network failure — fall back to browser TTS with full text.
     speakBrowser(text);
   }
 }
@@ -320,6 +422,11 @@ export async function speakElevenLabs(
 // ---------------------------------------------------------------------------
 
 export function speak(text: string, opts?: { lang?: string }): void {
-  // Fire-and-forget: we call speakElevenLabs which falls back internally
-  speakElevenLabs(text).catch(() => speakBrowser(text, opts));
+  // Fire-and-forget: we call speakElevenLabs which falls back internally.
+  // `lang` (BCP-47, e.g. "hi-IN") flows through to Sarvam as the target
+  // language code so the Indian-language voice actually speaks in the
+  // customer's chosen tongue. Browser TTS uses it for utterance.lang.
+  speakElevenLabs(text, { language: opts?.lang }).catch(() =>
+    speakBrowser(text, opts),
+  );
 }

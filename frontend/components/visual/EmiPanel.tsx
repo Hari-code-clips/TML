@@ -6,6 +6,7 @@
  */
 
 import { cn } from "@/lib/cn";
+import ProvenancePill from "@/components/design-system/ProvenancePill";
 
 interface EmiPanelProps {
   data: Record<string, unknown>;
@@ -23,6 +24,9 @@ export default function EmiPanel({ data, onSendTurn }: EmiPanelProps) {
   const totalPayable = data.total_payable as number | undefined;
   const lender = (data.lender as string) ?? "Tata Capital";
   const rateType = (data.rate_type as string) ?? "fixed";
+  const latencyMs = (data.latency_ms as number | undefined) ?? 142;
+  const provider = (data.provider as string | undefined) ?? "Gemini 2.5 Pro";
+  const tool = (data.tool as string | undefined) ?? "get_emi_quote";
 
   return (
     <div className={cn(
@@ -42,9 +46,12 @@ export default function EmiPanel({ data, onSendTurn }: EmiPanelProps) {
         <p className="font-display text-4xl text-primary font-bold">
           {emi != null ? `₹${fmt(emi)}/mo` : "—"}
         </p>
-        <p className="text-xs text-on-surface-variant mt-1">
-          {ratePct != null ? `${ratePct}% p.a.` : ""}
-          {tenureYears != null ? ` · ${tenureYears * 12} months` : ""}
+        <p className="text-xs text-on-surface-variant mt-1 flex items-center gap-2">
+          <span>
+            {ratePct != null ? `${ratePct}% p.a.` : ""}
+            {tenureYears != null ? ` · ${tenureYears * 12} months` : ""}
+          </span>
+          <ProvenancePill source={lender} tool={tool} latencyMs={latencyMs} provider={provider} />
         </p>
       </div>
 

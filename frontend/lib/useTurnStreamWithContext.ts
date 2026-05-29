@@ -30,6 +30,8 @@ export function useTurnStreamWithContext(
     setSuggestedNextActions,
     clearSuggestedNextActions,
     isStreaming,
+    locale,
+    setLocale,
     theaterAgentStarted,
     theaterAgentPartial,
     theaterAgentComplete,
@@ -50,9 +52,16 @@ export function useTurnStreamWithContext(
       clearTurnThinking();
       setCurrentBubbleMedia(null);
 
+      // Effective locale for THIS turn — starts as the picker value, can be
+      // overridden by a `language.detected` SSE event. The TTS call at
+      // turn.complete uses this local value so Sarvam speaks in the
+      // detected language even if the picker hadn't updated yet.
+      let turnLocale = locale;
+
       try {
         const stream = streamTurnWithContext(sessionId, text, currentTab, {
           gated_confirmation_token,
+          locale,
         });
 
         for await (const event of stream) {
@@ -101,7 +110,7 @@ export function useTurnStreamWithContext(
               setActiveSubAgents([]);
               theaterClear();
               if (event.data.final_message) {
-                speak(event.data.final_message);
+                speak(event.data.final_message, { lang: turnLocale });
               }
               if (event.data.visual_payload) {
                 setVisualPayload(event.data.visual_payload as VisualPayload);
@@ -116,6 +125,40 @@ export function useTurnStreamWithContext(
               setActiveSubAgents([]);
               theaterClear();
               break;
+
+            case "language.detected":
+              if (event.data.auto_overridden) {
+                // Track the override locally so the TTS call below uses
+                // the right `lang`, and persist it to the store so the
+                // LanguagePicker UI flips.
+                turnLocale = event.data.detected_locale;
+                setLocale(event.data.detected_locale);
+                appendTokenDelta(
+                  ` [auto-detected ${event.data.detected_locale} — replying in your language…]\n\n`,
+                );
+              }
+              break;
+
+            case "stream.reconnecting":
+              // Surface a short hint via token-delta so it appears inline
+              // in the streaming concierge bubble. Cleared by subsequent
+              // real tokens or by `finalizeConciergeBubble`.
+              appendTokenDelta(
+                ` [reconnecting · attempt ${event.data.attempt}…]`,
+              );
+              break;
+
+            case "stream.dropped":
+              // Mid-stream failure — finalise the bubble gracefully and
+              // surface the reason. The user can resend their last message.
+              appendTokenDelta(
+                ` [connection lost: ${event.data.reason}]`,
+              );
+              finalizeConciergeBubble();
+              setActiveSubAgents([]);
+              theaterClear();
+              setIsStreaming(false);
+              break;
           }
         }
       } catch {
@@ -128,6 +171,8 @@ export function useTurnStreamWithContext(
       sessionId,
       isStreaming,
       currentTab,
+      locale,
+      setLocale,
       appendUserTurn,
       appendConciergeBubble,
       appendTokenDelta,
@@ -137,6 +182,8 @@ export function useTurnStreamWithContext(
       setPendingGated,
       setActiveSubAgents,
       setIsStreaming,
+      setSuggestedNextActions,
+      clearSuggestedNextActions,
       theaterAgentStarted,
       theaterAgentPartial,
       theaterAgentComplete,

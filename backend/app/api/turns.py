@@ -43,6 +43,11 @@ class TurnRequest(BaseModel):
     text: str = Field(..., max_length=4000)
     gated_confirmation_token: str | None = None
     context: TurnContext | None = None
+    # Optional per-turn locale override (BCP-47, e.g. "hi-IN"). When set,
+    # this wins over the session-level locale for THIS turn. Used by the
+    # frontend LanguagePicker so the customer can flip languages mid-chat
+    # without mutating the session row.
+    locale: str | None = Field(default=None, max_length=10)
 
     @field_validator("text")
     @classmethod
@@ -113,12 +118,54 @@ async def _stream_turn(
     # ------------------------------------------------------------------
     # Build initial ConciergeState
     # ------------------------------------------------------------------
+    # Locale resolution: per-turn override > session default > en-IN.
+    # When the customer flips the LanguagePicker, the frontend passes
+    # `locale` on the turn body — that's authoritative for this turn.
+    picker_locale = (payload.locale or session.locale or "en-IN").strip()
+
+    # Auto-detect the language of the user's actual message via OpenAI.
+    # If the detected language differs from the picker's locale, the
+    # detected language wins for THIS turn — the Synthesizer reply renders
+    # in the user's input language even if their picker is still on en-IN.
+    # Failures fall back silently to the picker's locale.
+    try:
+        from app.providers.lang_id import detect_language
+
+        detected_locale = await detect_language(payload.text)
+    except Exception as exc:
+        log.warning("lang_id.failed", error=str(exc))
+        detected_locale = picker_locale
+
+    auto_overridden = detected_locale != picker_locale
+    effective_locale = detected_locale if auto_overridden else picker_locale
+
+    if auto_overridden:
+        # Surface the detection to the UI so it can flash a "Detected …"
+        # hint (and the frontend LanguagePicker can flip too).
+        yield _sse_event(
+            "language.detected",
+            {
+                "picker_locale": picker_locale,
+                "detected_locale": detected_locale,
+                "auto_overridden": True,
+            },
+        )
+        await audit.log(
+            "language.detected",
+            session_id=session_id,
+            turn_id=turn_id,
+            payload={
+                "picker_locale": picker_locale,
+                "detected_locale": detected_locale,
+            },
+        )
+
     initial_state: ConciergeState = {
         "session_id": session_id,
         "customer_id": session.customer_id,
         "turn_id": turn_id,
         "user_message": payload.text,
-        "locale": session.locale or "en-IN",
+        "locale": effective_locale,
         "latency_ms": {},
         # Tab context from the frontend (spec §E.3) — soft-weights routing
         "tab_context": payload.context.tab if payload.context else None,

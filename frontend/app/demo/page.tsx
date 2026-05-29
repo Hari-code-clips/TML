@@ -20,6 +20,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { useSearchParams } from "next/navigation";
 import { cn } from "@/lib/cn";
 import { DEMO_CHAPTERS } from "@/lib/demo-script";
 import type { Chapter } from "@/lib/demo-script";
@@ -33,6 +34,7 @@ import ExchangePanel from "@/components/visual/ExchangePanel";
 import TripMap from "@/components/visual/TripMap";
 import RsaDispatch from "@/components/visual/RsaDispatch";
 import FirstDriveFeedback from "@/components/visual/FirstDriveFeedback";
+import AgentConstellation from "@/components/visual/AgentConstellation";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -523,7 +525,17 @@ function ChapterDots({
 // ---------------------------------------------------------------------------
 
 export default function DemoPage() {
-  const [chapterIdx, setChapterIdx] = useState(0);
+  // Allow the Showcase launcher (and any deep-link) to jump straight to a
+  // chapter via `?chapter=N` (0-based). Clamp to the chapter range.
+  const searchParams = useSearchParams();
+  const initialChapter = (() => {
+    const raw = searchParams.get("chapter");
+    if (!raw) return 0;
+    const idx = Number.parseInt(raw, 10);
+    if (!Number.isFinite(idx)) return 0;
+    return Math.max(0, Math.min(DEMO_CHAPTERS.length - 1, idx));
+  })();
+  const [chapterIdx, setChapterIdx] = useState(initialChapter);
   const [playState, setPlayState] = useState<PlayState>("playing");
   const [muted, setMuted] = useState(false);
   const [elapsedPct, setElapsedPct] = useState(0);
@@ -807,51 +819,13 @@ export default function DemoPage() {
             </p>
           </div>
 
-          {/* Behind the scenes log */}
-          <div className="flex-1 flex flex-col p-unit-lg overflow-hidden">
-            <div className="flex items-center gap-unit-sm mb-unit-sm">
-              <span
-                className="w-2 h-2 rounded-full bg-primary animate-pulse"
-                aria-hidden="true"
-              />
-              <p className="font-mono text-[10px] text-primary uppercase tracking-widest">
-                Behind the scenes
-              </p>
-            </div>
-
-            <div
-              className="flex-1 overflow-y-auto space-y-[6px] scrollbar-none"
-              data-testid="demo-behind-scenes-log"
-              role="log"
-              aria-label="Behind the scenes log"
-              aria-live="polite"
-            >
-              {logLines.map((line, i) => (
-                <div
-                  key={i}
-                  className="flex items-start gap-unit-xs"
-                  style={{
-                    animation: "bubbleIn 200ms ease-out both",
-                  }}
-                >
-                  <span
-                    className="flex-shrink-0 w-1 h-1 mt-[6px] rounded-full bg-primary/50"
-                    aria-hidden="true"
-                  />
-                  <span className="font-mono text-[11px] text-on-surface-variant leading-relaxed">
-                    {line}
-                  </span>
-                </div>
-              ))}
-
-              {logLines.length === 0 && playState === "playing" && (
-                <div className="flex items-center gap-unit-xs">
-                  <span className="font-mono text-[11px] text-on-surface-variant italic">
-                    Orchestrator initialising...
-                  </span>
-                </div>
-              )}
-            </div>
+          {/* Behind the scenes — Agent Constellation (animated graph) */}
+          <div className="flex-1 flex flex-col p-unit-lg overflow-y-auto scrollbar-none">
+            <AgentConstellation
+              events={logLines}
+              active={playState === "playing"}
+              provider="Gemini 2.5 Pro"
+            />
           </div>
 
           {/* Chapter context */}

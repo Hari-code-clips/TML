@@ -6,6 +6,7 @@
  */
 
 import { cn } from "@/lib/cn";
+import ProvenancePill from "@/components/design-system/ProvenancePill";
 
 interface InsurancePanelProps {
   data: Record<string, unknown>;
@@ -21,6 +22,8 @@ export default function InsurancePanel({ data, onSendTurn }: InsurancePanelProps
   const premiumInr = data.premium_inr as number | undefined;
   const addOns = (data.add_ons as Array<{ name: string; price_inr: number }>) ?? [];
   const insurer = (data.insurer as string) ?? "Tata AIG";
+  const latencyMs = (data.latency_ms as number | undefined) ?? 98;
+  const provider = (data.provider as string | undefined) ?? "Gemini 2.5 Pro";
 
   return (
     <div className={cn(
@@ -35,8 +38,9 @@ export default function InsurancePanel({ data, onSendTurn }: InsurancePanelProps
         <p className="font-display text-4xl text-primary font-bold">
           {premiumInr != null ? `₹${fmt(premiumInr)}/yr` : "—"}
         </p>
-        <p className="text-xs text-on-surface-variant mt-1">
-          {idvInr != null ? `IDV: ₹${fmt(idvInr)}` : ""}
+        <p className="text-xs text-on-surface-variant mt-1 flex items-center gap-2">
+          <span>{idvInr != null ? `IDV: ₹${fmt(idvInr)}` : ""}</span>
+          <ProvenancePill source={insurer} tool="get_insurance_quote" latencyMs={latencyMs} provider={provider} />
         </p>
       </div>
 

@@ -196,6 +196,23 @@ class ReserveVehicleParams(BaseModel):
     deposit_inr: int
 
 
+class HandoffToDealerParams(BaseModel):
+    """Warm-handoff to a Tata Motors dealer with a scored, audited lead bundle."""
+
+    model_config = ConfigDict(extra="forbid")
+    model_id: str
+    city: str
+    customer_phone: str
+    customer_name: str = ""
+    # `intents_seen`: list of canonical intent names the customer hit this session.
+    # `tools_run`:    list of tool names invoked this session.
+    # The handler computes lead_score from these signals — no LLM-supplied score.
+    intents_seen: list[str] = []
+    tools_run: list[str] = []
+    favored_color: str | None = None
+    notes: str = ""
+
+
 # ---------------------------------------------------------------------------
 # Handlers
 # ---------------------------------------------------------------------------
@@ -419,6 +436,163 @@ async def _handle_reserve_vehicle(
 
 
 # ---------------------------------------------------------------------------
+# Warm dealer handoff — the revenue-story tool
+# ---------------------------------------------------------------------------
+
+# Signal weights for lead_score. Higher = stronger purchase intent.
+_TOOL_WEIGHTS: dict[str, int] = {
+    "reserve_vehicle":         30,
+    "book_test_drive":         25,
+    "apply_for_loan":          25,
+    "get_emi_quote":           15,
+    "get_insurance_quote":     15,
+    "get_exchange_valuation":  15,
+    "draft_subscription_contract": 15,
+    "compare_models":          10,
+    "get_on_road_price":       10,
+    "score_lifestyle_match":   10,
+    "get_variant":              5,
+}
+
+_INTENT_WEIGHTS: dict[str, int] = {
+    "reserve_vehicle":          15,
+    "book_test_drive":          15,
+    "get_emi":                  10,
+    "get_insurance":            10,
+    "exchange_car":             10,
+    "compare_models":            5,
+    "configure_variant":         5,
+}
+
+_DEALER_DIRECTORY: list[dict] = [
+    # Mirrors the service-centre fixture so the lead lands in a city the
+    # customer actually said. Each entry has a (mocked) sales lead + SLA.
+    {"id": "DLR-HYD-01", "name": "Tata Motors — Tolichowki", "city": "Hyderabad",  "phone": "+91 40 4500 0001", "sales_lead": "Anika Reddy",  "sla_hours": 4},
+    {"id": "DLR-HYD-02", "name": "Tata Motors — Gachibowli", "city": "Hyderabad",  "phone": "+91 40 4500 0002", "sales_lead": "Vikram Iyer",  "sla_hours": 4},
+    {"id": "DLR-BLR-01", "name": "Tata Motors — Whitefield", "city": "Bengaluru",  "phone": "+91 80 4500 0003", "sales_lead": "Priya Menon",  "sla_hours": 4},
+    {"id": "DLR-BLR-02", "name": "Tata Motors — Koramangala","city": "Bengaluru",  "phone": "+91 80 4500 0004", "sales_lead": "Karthik Rao",  "sla_hours": 4},
+    {"id": "DLR-MUM-01", "name": "Tata Motors — Andheri",    "city": "Mumbai",     "phone": "+91 22 4500 0005", "sales_lead": "Neha Shah",    "sla_hours": 4},
+    {"id": "DLR-DEL-01", "name": "Tata Motors — Gurugram",   "city": "Delhi-NCR",  "phone": "+91 11 4500 0006", "sales_lead": "Rohit Khanna", "sla_hours": 4},
+    {"id": "DLR-PUN-01", "name": "Tata Motors — Kothrud",    "city": "Pune",       "phone": "+91 20 4500 0007", "sales_lead": "Mehul Joshi",  "sla_hours": 4},
+]
+
+
+def _compute_lead_score(
+    intents_seen: list[str],
+    tools_run: list[str],
+    has_customer: bool,
+) -> tuple[int, list[dict]]:
+    """Compute a 0-100 lead score plus a transparent contributing-signals list."""
+    breakdown: list[dict] = []
+    score = 20 if has_customer else 10
+    breakdown.append({"signal": "baseline", "weight": score})
+
+    # Deduplicate so repeated tool calls don't pile up score artificially.
+    for tool in dict.fromkeys(tools_run):
+        w = _TOOL_WEIGHTS.get(tool)
+        if w:
+            score += w
+            breakdown.append({"signal": f"tool:{tool}", "weight": w})
+
+    for intent in dict.fromkeys(intents_seen):
+        w = _INTENT_WEIGHTS.get(intent)
+        if w:
+            score += w
+            breakdown.append({"signal": f"intent:{intent}", "weight": w})
+
+    engagement_bonus = 0
+    if len(tools_run) >= 10:
+        engagement_bonus = 20
+    elif len(tools_run) >= 5:
+        engagement_bonus = 10
+    if engagement_bonus:
+        score += engagement_bonus
+        breakdown.append({"signal": "engagement_depth", "weight": engagement_bonus})
+
+    return min(100, max(0, score)), breakdown
+
+
+def _select_dealer(city: str) -> dict:
+    """Pick the best-fit dealer for a city, falling back to first dealer."""
+    needle = city.strip().lower()
+    if not needle:
+        return _DEALER_DIRECTORY[0]
+    for d in _DEALER_DIRECTORY:
+        if needle in d["city"].lower() or d["city"].lower() in needle:
+            return d
+    return _DEALER_DIRECTORY[0]
+
+
+async def _handle_handoff_to_dealer(
+    model_id: str,
+    city: str,
+    customer_phone: str,
+    customer_name: str = "",
+    intents_seen: list[str] | None = None,
+    tools_run: list[str] | None = None,
+    favored_color: str | None = None,
+    notes: str = "",
+) -> dict:
+    """Warm-handoff a qualified lead to a Tata dealer.
+
+    GATED — the customer must explicitly confirm because this releases their
+    contact details and a transcript summary to a dealership.
+    """
+    intents = intents_seen or []
+    tools = tools_run or []
+    has_customer = bool(customer_phone)
+
+    score, breakdown = _compute_lead_score(intents, tools, has_customer)
+    dealer = _select_dealer(city)
+
+    # Tier classification — pure UI hint for the visual payload.
+    if score >= 80:
+        tier = "hot"
+    elif score >= 50:
+        tier = "warm"
+    else:
+        tier = "cold"
+
+    # Catalog lookup for model display name (best-effort).
+    display_name = model_id
+    try:
+        catalog = await _get_catalog()
+        m = next((c for c in catalog if c.get("id") == model_id), None)
+        if m:
+            display_name = m.get("display_name", model_id)
+    except Exception:
+        pass
+
+    handoff_id = f"HOFF-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{uuid4().hex[:6].upper()}"
+    now = datetime.now(timezone.utc)
+    callback_by = (now + timedelta(hours=dealer["sla_hours"])).isoformat()
+
+    return {
+        "handoff_id": handoff_id,
+        "status": "dispatched",
+        "lead_score": score,
+        "lead_tier": tier,
+        "score_breakdown": breakdown,
+        "customer": {
+            "name": customer_name or "Anonymous prospect",
+            "phone": customer_phone,
+        },
+        "favored_model": {
+            "model_id": model_id,
+            "display_name": display_name,
+            "color": favored_color,
+        },
+        "dealer": dealer,
+        "callback_by": callback_by,
+        "sla_hours": dealer["sla_hours"],
+        "notes": notes,
+        "audit_event_type": "handoff.dispatched",
+        # Reversibility window — dealer hasn't been notified yet during this window.
+        "reversible_until": (now + timedelta(minutes=10)).isoformat(),
+    }
+
+
+# ---------------------------------------------------------------------------
 # Tool registration (runs at import time)
 # ---------------------------------------------------------------------------
 
@@ -482,5 +656,21 @@ register_tool(Tool(
     parameters=ReserveVehicleParams,
     reversibility=ReversibilityTag.GATED,
     handler=_handle_reserve_vehicle,
+    owner_agent="sales",
+))
+
+register_tool(Tool(
+    name="handoff_to_dealer",
+    description=(
+        "Warm-handoff a qualified lead to the nearest Tata dealer. Computes a "
+        "0-100 lead_score from the customer's intents + tools-run signals, "
+        "selects a dealer for the city, and returns a handoff bundle (dealer, "
+        "salesperson, callback SLA, score, breakdown). Gated — releases the "
+        "customer's contact details and transcript notes, so requires explicit "
+        "user confirmation."
+    ),
+    parameters=HandoffToDealerParams,
+    reversibility=ReversibilityTag.GATED,
+    handler=_handle_handoff_to_dealer,
     owner_agent="sales",
 ))

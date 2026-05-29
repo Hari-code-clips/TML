@@ -37,5 +37,13 @@ class SalesStructured(BaseModel):
     recommended_models: list[ModelRecommendation] = []
     selected_variant: VariantDetail | None = None
     on_road_price: PriceBreakdown | None = None
-    next_action: Literal["browse", "compare", "configure", "test_drive", "reserve"] = "browse"
-    visual_hint: Literal["model_card", "model_comparison", "generated_image"] = "model_card"
+    # When the agent dispatches a warm handoff, echo the tool result here so
+    # the Synthesizer can emit a `dealer_handoff` visual payload. Untyped
+    # because the bundle shape is owned by the `handoff_to_dealer` tool.
+    dealer_handoff: dict | None = None
+    next_action: Literal[
+        "browse", "compare", "configure", "test_drive", "reserve", "handoff"
+    ] = "browse"
+    visual_hint: Literal[
+        "model_card", "model_comparison", "generated_image", "dealer_handoff"
+    ] = "model_card"

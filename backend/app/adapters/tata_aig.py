@@ -8,6 +8,8 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
+from app.adapters._resilience import with_resilience
+
 # Per-model IDV (90% of assumed on-road). Default ₹15L for unknown models.
 _MODEL_ON_ROAD_INR: dict[str, int] = {
     "tiago_ice": 700_000,
@@ -37,6 +39,7 @@ _ADD_ON_PRICES: dict[str, int] = {
 _BASE_PREMIUM_RATE = 0.025  # 2.5% of IDV per year
 
 
+@with_resilience(name="tata_aig.get_insurance_quote")
 async def get_insurance_quote(
     model_id: str,
     variant: str | None,

@@ -6,7 +6,7 @@
  * Matches screenshot 11.19.59.
  */
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import TopBar from "@/components/design-system/TopBar";
@@ -15,6 +15,12 @@ import BottomUtilityBar from "@/components/design-system/BottomUtilityBar";
 import { useConversationStore } from "@/lib/store";
 import { cn } from "@/lib/cn";
 import { scene7Url } from "@/lib/scene7";
+import {
+  MODEL_COLOR_PALETTES,
+  paletteHeroUrl,
+  paletteBackdrop,
+  type ModelPalette,
+} from "@/lib/model-colors";
 
 /**
  * Verified Scene7 hero keys from data/catalog_scraped.json — every key
@@ -28,57 +34,145 @@ import { scene7Url } from "@/lib/scene7";
 interface AngleKey { key: string; ns: "tatamotors" | "tatapassenger" }
 interface HeroModel { angles: AngleKey[]; displayName: string; tagline: string }
 
+// All 16 models. Each `angles[]` lists exterior view keys verified in
+// data/catalog_scraped.json (HTTP 200 on 2026-05-28). The Rotate L/R
+// buttons cycle through these — at least 2 angles per model wherever the
+// CDN exposes them. The Harrier ICE entry intentionally avoids
+// `1920x925-h-s` (the Hyperion marketing poster) so the framing stays
+// consistent with the side-profile shots elsewhere in the app.
 const MODEL_HERO_KEYS: Record<string, HeroModel> = {
   curvv_ev: {
     angles: [
-      { key: "curvv-ev",         ns: "tatamotors"     },
-      { key: "curv-ev-emp-vs",   ns: "tatapassenger"  },
+      { key: "curvv-ev",       ns: "tatamotors"    },
+      { key: "curv-ev-emp-vs", ns: "tatapassenger" },
     ],
-    displayName: "Tata Curvv EV",
+    displayName: "Tata Curvv.ev",
     tagline: "Drive the Curvv",
+  },
+  curvv_ice: {
+    angles: [
+      { key: "home-banner-without-price", ns: "tatamotors" },
+      { key: "d-overview-banner",         ns: "tatamotors" },
+    ],
+    displayName: "Tata Curvv",
+    tagline: "Where SUV muscle meets coupé finesse",
   },
   nexon_ev: {
     angles: [
-      { key: "oxide",                       ns: "tatamotors"    },
-      { key: "nexon-ev-empowered-oxide",    ns: "tatapassenger" },
+      { key: "oxide",                    ns: "tatamotors"    },
+      { key: "nexon-ev-empowered-oxide", ns: "tatapassenger" },
     ],
     displayName: "Tata Nexon.ev",
     tagline: "Drive Better Tomorrow",
   },
+  nexon_ice: {
+    angles: [
+      { key: "navigation-2", ns: "tatamotors" },
+    ],
+    displayName: "Tata Nexon",
+    tagline: "It's #WayAhead",
+  },
   harrier_ev: {
     angles: [
-      { key: "harrier-ev-nav", ns: "tatamotors" },
+      { key: "harrier-ev-nav",                          ns: "tatamotors"    },
+      { key: "ar-sn-tata-harrier-eturna-ev-sideshot-v2-1", ns: "tatapassenger" },
+      { key: "harrier-ev-empowered-awd-nainitalnocturne",  ns: "tatapassenger" },
     ],
     displayName: "Tata Harrier.ev",
     tagline: "Power. Reimagined.",
+  },
+  harrier_ice: {
+    // Tata server-side swapped `1920x925-harrier-nitro-crimson` to the
+    // Hyperion marketing poster. `nitro-crimson-navigation` still serves
+    // a clean side-profile on white. We only have one real Harrier ICE
+    // exterior view — the colour palette below provides the second axis
+    // of variation.
+    angles: [
+      { key: "nitro-crimson-navigation", ns: "tatamotors" },
+    ],
+    displayName: "Tata Harrier",
+    tagline: "We are Warriors, We are Harriers",
+  },
+  safari: {
+    angles: [
+      { key: "d-safari-red-dark-overview",   ns: "tatamotors" },
+      { key: "safari-red-dark-navigation",   ns: "tatamotors" },
+    ],
+    displayName: "Tata Safari",
+    tagline: "Reclaim Your Life",
   },
   punch_ev: {
     angles: [
       { key: "punch-ev-fearlessyellow-new", ns: "tatamotors"    },
       { key: "punch-ev-fearlessyellow",     ns: "tatapassenger" },
+      { key: "d-final-punch-banner",        ns: "tatapassenger" },
     ],
     displayName: "Tata Punch.ev",
     tagline: "Empowered Mobility",
   },
-  curvv_ice: {
-    angles: [{ key: "home-banner-without-price", ns: "tatamotors" }],
-    displayName: "Tata Curvv",
-    tagline: "Where SUV muscle meets coupé finesse",
+  punch_ice: {
+    angles: [
+      { key: "punch-mce-navigation",          ns: "tatamotors" },
+      { key: "d-home-new-punch-banner-new",   ns: "tatamotors" },
+    ],
+    displayName: "Tata Punch",
+    tagline: "The no-compromise SUV",
   },
-  nexon_ice: {
-    angles: [{ key: "navigation-2", ns: "tatamotors" }],
-    displayName: "Tata Nexon",
-    tagline: "It's #WayAhead",
+  altroz: {
+    angles: [
+      { key: "altroz-homepage-banner-desktop", ns: "tatamotors" },
+      { key: "all-new-altroz-navigation",      ns: "tatamotors" },
+    ],
+    displayName: "Tata Altroz",
+    tagline: "Feel Special",
   },
-  harrier_ice: {
-    angles: [{ key: "1920x925-h-s", ns: "tatamotors" }],
-    displayName: "Tata Harrier",
-    tagline: "We are Warriors, We are Harriers",
+  tiago_ev: {
+    angles: [
+      { key: "tiago-ev-jogger-banner-d",     ns: "tatapassenger" },
+      { key: "creative-plus-24-dehradun-dew", ns: "tatapassenger" },
+    ],
+    displayName: "Tata Tiago.ev",
+    tagline: "It's Effortless",
   },
-  safari: {
-    angles: [{ key: "safari-red-dark-navigation", ns: "tatamotors" }],
-    displayName: "Tata Safari",
-    tagline: "Reclaim Your Life",
+  tiago_ice: {
+    angles: [
+      { key: "overview-tiago-web",            ns: "tatamotors" },
+      { key: "vibrance-varanasi-side-6",      ns: "tatamotors" },
+      { key: "the-next-gen-tiago-navigation", ns: "tatamotors" },
+    ],
+    displayName: "Tata Tiago",
+    tagline: "It's Seriously fun",
+  },
+  tigor_ev: {
+    angles: [
+      { key: "tigor-ev-xz-magnetic-red", ns: "tatapassenger" },
+    ],
+    displayName: "Tata Tigor.ev",
+    tagline: "Drive Effortless",
+  },
+  tigor_ice: {
+    angles: [
+      { key: "homepage-1",   ns: "tatamotors" },
+      { key: "navigation-4", ns: "tatamotors" },
+    ],
+    displayName: "Tata Tigor",
+    tagline: "Sedan for the Stars",
+  },
+  sierra: {
+    angles: [
+      { key: "exterior-design-1920x925", ns: "tatamotors" },
+      { key: "sierra-new-web",           ns: "tatamotors" },
+    ],
+    displayName: "Tata Sierra",
+    tagline: "The legend returns",
+  },
+  xpres: {
+    angles: [
+      { key: "new-xpres-banner-desktop", ns: "tatamotors" },
+      { key: "xpres-navigation-new",     ns: "tatamotors" },
+    ],
+    displayName: "Tata XPRES",
+    tagline: "Built for Fleet",
   },
 };
 
@@ -87,12 +181,10 @@ function angleUrl(angle: AngleKey): string {
   return `https://s7ap1.scene7.com/is/image/${angle.ns}/${angle.key}?$BA-1920-925-D$&fmt=avif-alpha`;
 }
 
-const COLOR_PALETTE = [
-  { key: "cyan",  hex: "#67E8F9", label: "Cosmic Cyan" },
-  { key: "white", hex: "#F4F4F0", label: "Pristine White" },
-  { key: "grey",  hex: "#9BB3BF", label: "Magnetic Grey" },
-  { key: "red",   hex: "#EF4444", label: "Flame Red" },
-];
+// COLOR_PALETTE is now per-model — driven by MODEL_COLOR_PALETTES in
+// @/lib/model-colors. Each swatch carries the swatch hex (for backdrop
+// tint) and, where the CDN exposes a colour-specific banner, a Scene7
+// image key that swaps the hero on click.
 
 const VARIANTS = [
   { key: "creative-45", label: "Creative 45" },
@@ -108,19 +200,51 @@ const DEFAULT_CHIPS = [
 ];
 
 export default function ConciergePage() {
-  const [activeColor, setActiveColor] = useState("cyan");
   const [activeVariant, setActiveVariant] = useState("creative-45");
   const [imageFailed, setImageFailed] = useState(false);
   const [angleIndex, setAngleIndex] = useState(0);
   const [isRotating, setIsRotating] = useState(false);
+  const [autoRotate, setAutoRotate] = useState(true);
   const drawerApiRef = useRef<{ open: () => void; triggerVoice: () => void } | null>(null);
 
   const { setSuggestedNextActions, suggestedNextActions } = useConversationStore();
   const searchParams = useSearchParams();
   const modelId = searchParams.get("model") ?? "curvv_ev";
   const heroModel = MODEL_HERO_KEYS[modelId] ?? MODEL_HERO_KEYS.curvv_ev;
-  const currentAngle = heroModel.angles[angleIndex % heroModel.angles.length];
-  const heroImage = angleUrl(currentAngle);
+
+  // Per-model color palette. Falls back to a neutral one if the model
+  // isn't mapped (shouldn't happen — every modelId has an entry).
+  const palette: ModelPalette = useMemo(
+    () => MODEL_COLOR_PALETTES[modelId] ?? MODEL_COLOR_PALETTES.curvv_ev,
+    [modelId],
+  );
+
+  // Active colour state — seeded with the model's first (canonical) colour
+  // whenever the modelId changes.
+  const [activeColor, setActiveColor] = useState(() => palette.colors[0]?.key ?? "");
+  useEffect(() => {
+    setActiveColor(palette.colors[0]?.key ?? "");
+    setAngleIndex(0);
+    setImageFailed(false);
+  }, [palette]);
+
+  const currentColor = palette.colors.find((c) => c.key === activeColor) ?? palette.colors[0];
+
+  // Hero image source. If the active colour has a CDN-verified banner,
+  // use that. Otherwise fall through to the angle map so genuine multi-
+  // angle models (curvv_ev, harrier_ev) still rotate.
+  const heroImage = useMemo(() => {
+    if (currentColor?.imageKey) {
+      return paletteHeroUrl(modelId, currentColor.key);
+    }
+    const angle = heroModel.angles[angleIndex % heroModel.angles.length];
+    return angleUrl(angle);
+  }, [modelId, currentColor, angleIndex, heroModel]);
+
+  const backdrop = useMemo(
+    () => paletteBackdrop(currentColor?.hex ?? "#67E8F9"),
+    [currentColor],
+  );
 
   function rotateLeft() {
     setIsRotating(true);
@@ -135,6 +259,37 @@ export default function ConciergePage() {
     setImageFailed(false);
   }
 
+  // Auto-cycle the palette every 2.4s while autoRotate is on. We cycle
+  // only colours that have a real CDN banner — cycling through tint-only
+  // colours would leave the car visibly the wrong colour, which reads as
+  // broken. The backdrop hex still updates correctly on manual taps.
+  useEffect(() => {
+    if (!autoRotate) return;
+    const cyclable = palette.colors.filter((c) => c.imageKey);
+    if (cyclable.length < 2) {
+      // Only one (or zero) image-bearing colours — also cycle multi-angle
+      // banners in the angle map if we have them, so the surface still has
+      // life. Fall through to angle rotation.
+      if (heroModel.angles.length < 2) return;
+      const id = setInterval(() => {
+        setIsRotating(true);
+        setAngleIndex((i) => (i + 1) % heroModel.angles.length);
+        setTimeout(() => setIsRotating(false), 280);
+      }, 2400);
+      return () => clearInterval(id);
+    }
+    const id = setInterval(() => {
+      setActiveColor((cur) => {
+        const idx = cyclable.findIndex((c) => c.key === cur);
+        const next = cyclable[(idx + 1) % cyclable.length].key;
+        return next;
+      });
+      setIsRotating(true);
+      setTimeout(() => setIsRotating(false), 280);
+    }, 2400);
+    return () => clearInterval(id);
+  }, [autoRotate, palette, heroModel]);
+
   // Seed chips + force-open the drawer (defensive against hydration races)
   useEffect(() => {
     if (suggestedNextActions.length === 0) {
@@ -146,7 +301,6 @@ export default function ConciergePage() {
     return () => clearTimeout(t);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const currentColor = COLOR_PALETTE.find((c) => c.key === activeColor);
   const currentVariant = VARIANTS.find((v) => v.key === activeVariant);
 
   return (
@@ -156,23 +310,26 @@ export default function ConciergePage() {
       <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
         {/* Left column — 60% vehicle view */}
         <div className="flex-1 flex flex-col lg:border-r border-outline-variant overflow-y-auto">
-          {/* Hero image */}
+          {/* Hero image. Backdrop is tinted with the active colour swatch so
+              the colour change is always visible — even when the CDN has no
+              colour-specific banner. */}
           <div
-            className="relative flex-1"
-            style={{ minHeight: "420px", background: "linear-gradient(135deg, #0E1419 0%, #151D22 100%)" }}
+            className="relative flex-1 group/hero"
+            style={{ minHeight: "420px", background: backdrop }}
             aria-label="360 degree vehicle view"
+            onMouseEnter={() => setAutoRotate(false)}
           >
             {!imageFailed ? (
               <Image
-                key={`${modelId}-${angleIndex}`}
+                key={`${modelId}-${activeColor}-${angleIndex}`}
                 src={heroImage}
-                alt={`${heroModel.displayName} — angle ${angleIndex + 1} of ${heroModel.angles.length}`}
+                alt={`${heroModel.displayName} — ${currentColor?.label ?? "default"}`}
                 fill
                 unoptimized
                 priority
                 className={cn(
-                  "object-contain object-center transition-all duration-300",
-                  isRotating ? "opacity-50 scale-95" : "opacity-100 scale-100",
+                  "object-contain object-center transition-all duration-500",
+                  isRotating ? "opacity-30 scale-95" : "opacity-100 scale-110",
                 )}
                 onError={() => setImageFailed(true)}
               />
@@ -199,52 +356,100 @@ export default function ConciergePage() {
               </p>
             </div>
 
-            {/* 360 VIEW badge — rotate L/R cycles through angle keys */}
-            <div className="absolute bottom-unit-md left-1/2 -translate-x-1/2 flex items-center gap-unit-sm bg-surface-container/90 border border-outline-variant rounded-full px-unit-md py-unit-sm backdrop-blur-sm">
-              <button
-                onClick={rotateLeft}
-                aria-label="Previous angle"
-                disabled={heroModel.angles.length < 2}
-                className="text-on-surface-variant hover:text-primary transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                data-testid="concierge-rotate-left"
-              >
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">rotate_left</span>
-              </button>
-              <span className="font-mono text-label-mono text-on-surface tracking-widest">
-                360 VIEW · {angleIndex + 1}/{heroModel.angles.length}
-              </span>
-              <button
-                onClick={rotateRight}
-                aria-label="Next angle"
-                disabled={heroModel.angles.length < 2}
-                className="text-on-surface-variant hover:text-primary transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                data-testid="concierge-rotate-right"
-              >
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">rotate_right</span>
-              </button>
-            </div>
+            {/* 360 VIEW badge — rotate L/R cycles through angle keys.
+                Single-angle models show a passive "VIEW" badge instead of
+                disabled-arrow chrome. */}
+            {heroModel.angles.length >= 2 ? (
+              <div className="absolute bottom-unit-md left-1/2 -translate-x-1/2 flex items-center gap-unit-sm bg-surface-container/90 border border-outline-variant rounded-full px-unit-md py-unit-sm backdrop-blur-sm">
+                <button
+                  onClick={rotateLeft}
+                  aria-label="Previous angle"
+                  className="text-on-surface-variant hover:text-primary transition-colors"
+                  data-testid="concierge-rotate-left"
+                >
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">rotate_left</span>
+                </button>
+                <span className="font-mono text-label-mono text-on-surface tracking-widest">
+                  360 VIEW · {angleIndex + 1}/{heroModel.angles.length}
+                </span>
+                <button
+                  onClick={rotateRight}
+                  aria-label="Next angle"
+                  className="text-on-surface-variant hover:text-primary transition-colors"
+                  data-testid="concierge-rotate-right"
+                >
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">rotate_right</span>
+                </button>
+              </div>
+            ) : (
+              <div className="absolute bottom-unit-md left-1/2 -translate-x-1/2 flex items-center gap-unit-sm bg-surface-container/90 border border-outline-variant rounded-full px-unit-md py-unit-sm backdrop-blur-sm">
+                <span className="font-mono text-label-mono text-on-surface-variant tracking-widest">
+                  HERO VIEW
+                </span>
+              </div>
+            )}
           </div>
 
           {/* Color palette + selected variant row */}
           <div className="flex flex-col sm:flex-row gap-unit-md px-unit-lg py-unit-md border-t border-outline-variant bg-surface-container-lowest">
             {/* Color palette */}
             <div className="flex-1">
-              <p className="font-mono text-label-mono text-on-surface-variant uppercase tracking-widest mb-unit-sm">COLOR PALETTE</p>
-              <div className="flex items-center gap-unit-sm">
-                {COLOR_PALETTE.map((color) => (
-                  <button
-                    key={color.key}
-                    onClick={() => setActiveColor(color.key)}
-                    aria-label={color.label}
-                    className={cn(
-                      "w-7 h-7 rounded-full border-2 transition-all",
-                      activeColor === color.key
-                        ? "border-primary scale-110"
-                        : "border-transparent hover:border-outline",
-                    )}
-                    style={{ backgroundColor: color.hex }}
-                  />
-                ))}
+              <div className="flex items-center justify-between mb-unit-sm">
+                <p className="font-mono text-label-mono text-on-surface-variant uppercase tracking-widest">
+                  COLOR PALETTE · {palette.colors.length} options
+                </p>
+                <button
+                  onClick={() => setAutoRotate((v) => !v)}
+                  aria-pressed={autoRotate}
+                  data-testid="concierge-auto-rotate"
+                  className={cn(
+                    "flex items-center gap-1 font-mono text-[10px] uppercase tracking-widest px-2 py-[3px] rounded-full border transition-colors",
+                    autoRotate
+                      ? "bg-primary/15 border-primary/50 text-primary"
+                      : "border-outline-variant text-on-surface-variant hover:text-on-surface",
+                  )}
+                  title={autoRotate ? "Pause auto-cycle" : "Auto-cycle colours"}
+                >
+                  <span className="material-symbols-outlined text-[12px]" aria-hidden="true">
+                    {autoRotate ? "pause_circle" : "play_circle"}
+                  </span>
+                  {autoRotate ? "AUTO" : "MANUAL"}
+                </button>
+              </div>
+              <div className="flex items-center flex-wrap gap-unit-sm">
+                {palette.colors.map((color) => {
+                  const isActive = activeColor === color.key;
+                  return (
+                    <button
+                      key={color.key}
+                      onClick={() => {
+                        setActiveColor(color.key);
+                        setAutoRotate(false);
+                        setIsRotating(true);
+                        setImageFailed(false);
+                        setTimeout(() => setIsRotating(false), 280);
+                      }}
+                      aria-label={color.label}
+                      aria-pressed={isActive}
+                      data-testid={`concierge-color-${color.key}`}
+                      className={cn(
+                        "relative w-8 h-8 rounded-full border-2 transition-all",
+                        isActive
+                          ? "border-primary scale-110 shadow-glow"
+                          : "border-outline-variant/40 hover:border-outline scale-100 hover:scale-105",
+                      )}
+                      style={{ backgroundColor: color.hex }}
+                    >
+                      {color.imageKey && (
+                        <span
+                          className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-primary border border-surface"
+                          aria-hidden="true"
+                          title="Colour-specific banner available"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
                 {currentColor && (
                   <span className="font-mono text-[11px] text-primary ml-unit-sm">
                     {currentColor.label}

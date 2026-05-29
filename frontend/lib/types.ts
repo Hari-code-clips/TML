@@ -45,7 +45,9 @@ export interface VisualPayload {
     | "carbon_coach"
     // Phase I — Concierge Plus
     | "concierge_plus_tiers"
-    | "concierge_plus_status";
+    | "concierge_plus_status"
+    // Phase J — Revenue acceleration: warm dealer handoff
+    | "dealer_handoff";
   data: Record<string, unknown>;
   layout_hint: "right_panel" | "above_chat" | "full_screen" | "overlay";
 }

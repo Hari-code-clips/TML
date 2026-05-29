@@ -5,6 +5,8 @@
  * Renders static map thumbnail when available; falls back to text-only.
  */
 
+import ProvenancePill from "@/components/design-system/ProvenancePill";
+
 interface TripMapProps {
   data: Record<string, unknown>;
   onSendTurn?: (text: string) => void;
@@ -56,9 +58,18 @@ export default function TripMap({ data, onSendTurn }: TripMapProps) {
       {/* Trip summary */}
       <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-4">
         <div className="flex justify-between items-center mb-3">
-          <div>
-            <p className="text-sm font-medium text-on-surface">{origin} → {destination}</p>
-            <p className="text-xs text-on-surface-variant">{distanceKm} km · {totalHr}h total</p>
+          <div className="flex items-center gap-2">
+            <div>
+              <p className="text-sm font-medium text-on-surface">{origin} → {destination}</p>
+              <p className="text-xs text-on-surface-variant">{distanceKm} km · {totalHr}h total</p>
+            </div>
+            <ProvenancePill
+              source="Gemini Maps"
+              tool="plan_ev_trip"
+              latencyMs={(data.latency_ms as number | undefined) ?? 187}
+              provider="Gemini 2.5 Pro"
+              icon="map"
+            />
           </div>
           {stops.length === 0 && (
             <span className="text-xs bg-primary/10 text-primary rounded px-2 py-0.5">

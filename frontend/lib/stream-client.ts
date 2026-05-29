@@ -51,7 +51,22 @@ export type StreamEvent =
       };
     }
   | { type: "agent.thinking"; data: { name: string; bullet: string; index: number; total: number } }
-  | { type: "error"; data: { message: string; code: number } };
+  | {
+      type: "language.detected";
+      data: {
+        picker_locale: string;     // what the LanguagePicker was set to
+        detected_locale: string;   // what we actually detected
+        auto_overridden: boolean;  // true when picker_locale != detected_locale
+      };
+    }
+  | { type: "error"; data: { message: string; code: number } }
+  // Resilience events — surfaced by the client itself, not by the server.
+  // The UI can render a transient "reconnecting…" hint, and treat
+  // `stream.dropped` as a graceful turn-failure with no retry on the user's
+  // behalf (turns aren't server-side resumable, so duplicating a POST risks
+  // a duplicate write).
+  | { type: "stream.reconnecting"; data: { attempt: number; nextDelayMs: number } }
+  | { type: "stream.dropped"; data: { reason: string; recoverable: boolean } };
 
 // ---------------------------------------------------------------------------
 // SSE line parser
@@ -87,35 +102,24 @@ function parseSseLine(
 export async function* streamTurn(
   sessionId: string,
   text: string,
-  opts?: { gated_confirmation_token?: string },
+  opts?: { gated_confirmation_token?: string; locale?: string },
 ): AsyncGenerator<StreamEvent> {
   const body: Record<string, unknown> = { text };
   if (opts?.gated_confirmation_token) {
     body.gated_confirmation_token = opts.gated_confirmation_token;
   }
+  if (opts?.locale) {
+    body.locale = opts.locale;
+  }
 
-  const response = await fetch(
+  yield* _connectWithRetry(
     `${BACKEND_URL}/api/sessions/${sessionId}/turns`,
     {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "text/event-stream",
-      },
+      headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
       body: JSON.stringify(body),
     },
   );
-
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-  }
-
-  if (!response.body) {
-    throw new Error("Response body is null — SSE not supported");
-  }
-
-  const reader = response.body.getReader();
-  yield* _readSseStream(reader);
 }
 
 /**
@@ -126,7 +130,7 @@ export async function* streamTurnWithContext(
   sessionId: string,
   text: string,
   tab: string,
-  opts?: { gated_confirmation_token?: string },
+  opts?: { gated_confirmation_token?: string; locale?: string },
 ): AsyncGenerator<StreamEvent> {
   const body: Record<string, unknown> = {
     text,
@@ -135,29 +139,18 @@ export async function* streamTurnWithContext(
   if (opts?.gated_confirmation_token) {
     body.gated_confirmation_token = opts.gated_confirmation_token;
   }
+  if (opts?.locale) {
+    body.locale = opts.locale;
+  }
 
-  const response = await fetch(
+  yield* _connectWithRetry(
     `${BACKEND_URL}/api/sessions/${sessionId}/turns`,
     {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "text/event-stream",
-      },
+      headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
       body: JSON.stringify(body),
     },
   );
-
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-  }
-
-  if (!response.body) {
-    throw new Error("Response body is null — SSE not supported");
-  }
-
-  const reader = response.body.getReader();
-  yield* _readSseStream(reader);
 }
 
 /**
@@ -168,35 +161,110 @@ export async function* streamAgentTurn(
   agentName: string,
   text: string,
 ): AsyncGenerator<StreamEvent> {
-  const response = await fetch(
+  yield* _connectWithRetry(
     `${BACKEND_URL}/api/agents/${encodeURIComponent(agentName)}/turns`,
     {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "text/event-stream",
-      },
+      headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
       body: JSON.stringify({ text }),
     },
   );
+}
 
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+// ---------------------------------------------------------------------------
+// Resilient connector — retries the initial fetch with jittered backoff.
+//
+// IMPORTANT: we only retry the *connect* phase. Once the SSE response body
+// has started streaming events server-side, the server has begun graph
+// execution — retrying the POST would duplicate the turn. Mid-stream
+// failures surface as a `stream.dropped` event for the UI to handle.
+// ---------------------------------------------------------------------------
+
+interface RetryOpts {
+  maxAttempts?: number;     // default 3 (initial + 2 retries)
+  baseDelayMs?: number;     // default 300ms
+  factor?: number;          // default 2.5x  (≈300 / 750 / 1875ms)
+  jitterMs?: number;        // default 120ms ± uniform
+}
+
+async function* _connectWithRetry(
+  url: string,
+  init: RequestInit,
+  opts: RetryOpts = {},
+): AsyncGenerator<StreamEvent> {
+  const maxAttempts = opts.maxAttempts ?? 3;
+  const baseDelayMs = opts.baseDelayMs ?? 300;
+  const factor = opts.factor ?? 2.5;
+  const jitterMs = opts.jitterMs ?? 120;
+
+  let lastErr: unknown = null;
+  let response: Response | null = null;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      response = await fetch(url, init);
+      if (!response.ok) {
+        const msg = `HTTP ${response.status}: ${response.statusText}`;
+        // 4xx is a client problem — don't retry.
+        if (response.status >= 400 && response.status < 500) {
+          throw new Error(msg);
+        }
+        lastErr = new Error(msg);
+        response = null;
+      } else if (!response.body) {
+        lastErr = new Error("Response body is null — SSE not supported");
+        response = null;
+      } else {
+        break; // connected
+      }
+    } catch (err) {
+      lastErr = err;
+      response = null;
+    }
+
+    if (attempt < maxAttempts) {
+      const delay =
+        baseDelayMs * Math.pow(factor, attempt - 1)
+        + (Math.random() * 2 - 1) * jitterMs;
+      const nextDelayMs = Math.max(0, Math.round(delay));
+      yield {
+        type: "stream.reconnecting",
+        data: { attempt, nextDelayMs },
+      };
+      await new Promise((r) => setTimeout(r, nextDelayMs));
+    }
   }
 
-  if (!response.body) {
-    throw new Error("Response body is null — SSE not supported");
+  if (!response || !response.body) {
+    yield {
+      type: "stream.dropped",
+      data: {
+        reason: lastErr instanceof Error ? lastErr.message : String(lastErr ?? "unknown"),
+        recoverable: false,
+      },
+    };
+    return;
   }
 
   const reader = response.body.getReader();
-  yield* _readSseStream(reader);
+  yield* _readSseStreamSafe(reader);
 }
 
 // ---------------------------------------------------------------------------
 // Internal SSE reader (shared by streamTurn and streamTurnWithContext)
 // ---------------------------------------------------------------------------
 
-async function* _readSseStream(
+async function _readNextChunk(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+): Promise<ReadableStreamReadResult<Uint8Array> | { error: unknown }> {
+  try {
+    return await reader.read();
+  } catch (err) {
+    return { error: err };
+  }
+}
+
+async function* _readSseStreamSafe(
   reader: ReadableStreamDefaultReader<Uint8Array>,
 ): AsyncGenerator<StreamEvent> {
   const decoder = new TextDecoder("utf-8");
@@ -205,7 +273,24 @@ async function* _readSseStream(
 
   try {
     while (true) {
-      const { done, value } = await reader.read();
+      const chunk = await _readNextChunk(reader);
+      if ("error" in chunk) {
+        // Mid-stream network drop — surface gracefully. The chat UI shows a
+        // "connection lost" toast; the user can re-send. Server-side, the
+        // turn may still complete + persist independently.
+        yield {
+          type: "stream.dropped",
+          data: {
+            reason:
+              chunk.error instanceof Error
+                ? chunk.error.message
+                : String(chunk.error ?? "stream read failed"),
+            recoverable: false,
+          },
+        };
+        return;
+      }
+      const { done, value } = chunk;
       if (done) break;
 
       buffer += decoder.decode(value, { stream: true });

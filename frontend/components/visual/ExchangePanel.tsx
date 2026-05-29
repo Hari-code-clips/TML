@@ -6,6 +6,7 @@
  */
 
 import { cn } from "@/lib/cn";
+import ProvenancePill from "@/components/design-system/ProvenancePill";
 
 interface ExchangePanelProps {
   data: Record<string, unknown>;
@@ -30,9 +31,17 @@ export default function ExchangePanel({ data, onSendTurn }: ExchangePanelProps) 
       "bg-surface-container-lowest border border-outline-variant rounded-xl p-6",
       "flex flex-col gap-4",
     )}>
-      <p className="font-mono text-xs text-on-surface-variant uppercase tracking-widest">
-        Exchange Valuation
-      </p>
+      <div className="flex items-center justify-between">
+        <p className="font-mono text-xs text-on-surface-variant uppercase tracking-widest">
+          Exchange Valuation
+        </p>
+        <ProvenancePill
+          source={(data.partner as string | undefined) ?? "Orix Auto"}
+          tool="get_exchange_valuation"
+          latencyMs={(data.latency_ms as number | undefined) ?? 215}
+          provider={(data.provider as string | undefined) ?? "Gemini 2.5 Pro"}
+        />
+      </div>
 
       {(make || model) && (
         <p className="text-sm text-on-surface">

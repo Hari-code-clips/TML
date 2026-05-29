@@ -10,6 +10,8 @@ import math
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
+from app.adapters._resilience import with_resilience
+
 # ---------------------------------------------------------------------------
 # Charging station data
 # ---------------------------------------------------------------------------
@@ -38,6 +40,7 @@ def _hash_int(seed: str, n: int) -> int:
     return h % n
 
 
+@with_resilience(name="tata_power_ez.get_charging_stations")
 async def get_charging_stations(
     lat: float,
     lng: float,
@@ -127,6 +130,7 @@ def _get_distance(origin: str, destination: str) -> int:
     return _DEFAULT_DISTANCE_KM
 
 
+@with_resilience(name="tata_power_ez.plan_ev_trip")
 async def plan_ev_trip(
     model_id: str,
     variant: str | None,

@@ -26,6 +26,7 @@ export function useTurnStream(sessionId: string | null) {
     setSuggestedNextActions,
     clearSuggestedNextActions,
     isStreaming,
+    locale,
   } = useConversationStore();
 
   const send = useCallback(
@@ -43,6 +44,7 @@ export function useTurnStream(sessionId: string | null) {
       try {
         const stream = streamTurn(sessionId, text, {
           gated_confirmation_token,
+          locale,
         });
 
         for await (const event of stream) {
@@ -87,7 +89,7 @@ export function useTurnStream(sessionId: string | null) {
               setActiveSubAgents([]);
               // Read the final message via TTS
               if (event.data.final_message) {
-                speak(event.data.final_message);
+                speak(event.data.final_message, { lang: locale });
               }
               // Persist visual payload from turn.complete if visual.payload event missed
               if (event.data.visual_payload) {

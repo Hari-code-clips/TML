@@ -55,6 +55,11 @@ interface ConversationState {
   // Session
   sessionId: string | null;
 
+  // Active locale (BCP-47, e.g. "hi-IN"). Drives both the LLM reply
+  // language (Synthesizer prompt) and the Sarvam TTS target language.
+  // Persisted to localStorage so a returning customer keeps their pick.
+  locale: string;
+
   // Conversation transcript
   transcript: TranscriptEntry[];
 
@@ -88,6 +93,7 @@ interface ConversationState {
 
   // --- Actions ---
   setSessionId: (id: string) => void;
+  setLocale: (locale: string) => void;
   appendUserTurn: (text: string) => void;
   appendConciergeBubble: () => void;
   appendTokenDelta: (text: string) => void;
@@ -126,8 +132,15 @@ function nextId(): string {
 
 const EMPTY_THEATER: DispatchTheaterState = { active: false, agents: {} };
 
+const LOCALE_KEY = "tata.locale";
+function readPersistedLocale(): string {
+  if (typeof localStorage === "undefined") return "en-IN";
+  return localStorage.getItem(LOCALE_KEY) || "en-IN";
+}
+
 export const useConversationStore = create<ConversationState>()((set, get) => ({
   sessionId: null,
+  locale: readPersistedLocale(),
   transcript: [],
   currentBubbleText: "",
   activeSubAgents: [],
@@ -140,6 +153,13 @@ export const useConversationStore = create<ConversationState>()((set, get) => ({
   currentTurnThinking: {},
 
   setSessionId: (id) => set({ sessionId: id }),
+
+  setLocale: (locale) => {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(LOCALE_KEY, locale);
+    }
+    set({ locale });
+  },
 
   appendUserTurn: (text) => {
     const entry: TranscriptEntry = { id: nextId(), role: "user", text };

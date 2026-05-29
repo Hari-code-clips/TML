@@ -109,16 +109,26 @@ const DEMO_AUDIT_UUID: string[] = [
 
 const BACKEND = process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:8000";
 
+function _authHeaders(): Record<string, string> {
+  // Attach the admin JWT when one is in localStorage so admin endpoints
+  // (chain verify, KPI, audit) actually succeed instead of 401-ing.
+  if (typeof localStorage === "undefined") return { "Content-Type": "application/json" };
+  const token = localStorage.getItem("tata_jwt");
+  return token
+    ? { "Content-Type": "application/json", Authorization: `Bearer ${token}` }
+    : { "Content-Type": "application/json" };
+}
+
 async function apiFetch<T>(path: string): Promise<T> {
   const url = `${BACKEND}${path}${path.includes("?") ? "&" : "?"}admin=true`;
-  const res = await fetch(url, { headers: { "Content-Type": "application/json" } });
+  const res = await fetch(url, { headers: _authHeaders() });
   if (!res.ok) throw new Error(`${path} ${res.status}`);
   return res.json();
 }
 
 async function apiPost<T>(path: string): Promise<T> {
   const url = `${BACKEND}${path}${path.includes("?") ? "&" : "?"}admin=true`;
-  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" } });
+  const res = await fetch(url, { method: "POST", headers: _authHeaders() });
   if (!res.ok) throw new Error(`POST ${path} ${res.status}`);
   return res.json();
 }
@@ -273,6 +283,115 @@ function AnomalyCard({ title, description, severity, actionLabel, actionVariant,
         )}
       >
         {actionLabel}
+      </button>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Chain-integrity badge — calls /api/admin/audit/verify and reports whether
+// the tamper-evident audit hash chain is intact. Surfaces the enterprise
+// differentiator that's otherwise buried as a backend-only endpoint.
+// ---------------------------------------------------------------------------
+
+type ChainResult =
+  | { state: "idle" }
+  | { state: "checking" }
+  | { state: "verified" }
+  | { state: "broken"; brokenAtId: number }
+  | { state: "error"; message: string };
+
+function VerifyChainBadge() {
+  const [result, setResult] = useState<ChainResult>({ state: "idle" });
+  const [lastCheckedAt, setLastCheckedAt] = useState<string | null>(null);
+
+  const runCheck = async () => {
+    setResult({ state: "checking" });
+    try {
+      const data = await apiFetch<{ verified: boolean; broken_at_id?: number }>(
+        "/api/admin/audit/verify",
+      );
+      setLastCheckedAt(new Date().toLocaleTimeString("en-IN"));
+      if (data.verified) {
+        setResult({ state: "verified" });
+      } else {
+        setResult({ state: "broken", brokenAtId: data.broken_at_id ?? -1 });
+      }
+    } catch (err) {
+      setResult({
+        state: "error",
+        message: err instanceof Error ? err.message : "unknown",
+      });
+    }
+  };
+
+  const ok = result.state === "verified";
+  const broken = result.state === "broken" || result.state === "error";
+
+  return (
+    <div
+      data-testid="verify-chain-badge"
+      className={cn(
+        "flex items-center justify-between gap-unit-md",
+        "rounded-xl px-unit-md py-unit-sm border",
+        ok
+          ? "bg-status-success/5 border-status-success/40"
+          : broken
+            ? "bg-error/5 border-error/40"
+            : "bg-surface-container-low border-outline-variant",
+      )}
+    >
+      <div className="flex items-center gap-unit-sm">
+        <span
+          className={cn(
+            "material-symbols-outlined text-[20px]",
+            ok ? "text-status-success" : broken ? "text-error" : "text-primary",
+          )}
+          aria-hidden="true"
+        >
+          {ok ? "verified_user" : broken ? "report" : "fingerprint"}
+        </span>
+        <div className="flex flex-col">
+          <span className="font-mono text-label-mono uppercase tracking-widest text-on-surface">
+            Tamper-Evident Audit Chain
+          </span>
+          <span className="font-mono text-[11px] text-on-surface-variant">
+            {result.state === "idle" &&
+              "SHA-256 prev/next hash chain — verify the full history is intact."}
+            {result.state === "checking" && "Re-walking the chain…"}
+            {result.state === "verified" && (
+              <>
+                CHAIN VERIFIED · every event hash links cleanly to the prior
+                {lastCheckedAt ? ` · checked ${lastCheckedAt}` : ""}
+              </>
+            )}
+            {result.state === "broken" && (
+              <>BROKEN at event id #{result.brokenAtId} — tamper detected</>
+            )}
+            {result.state === "error" && (
+              <>verify failed · {result.message}</>
+            )}
+          </span>
+        </div>
+      </div>
+      <button
+        onClick={runCheck}
+        disabled={result.state === "checking"}
+        data-testid="verify-chain-btn"
+        className={cn(
+          "flex items-center gap-unit-xs px-unit-md py-unit-sm rounded font-mono text-label-mono tracking-wider uppercase transition-colors",
+          ok
+            ? "border border-status-success/50 text-status-success hover:bg-status-success/10"
+            : broken
+              ? "border border-error/50 text-error hover:bg-error/10"
+              : "border border-primary/50 text-primary hover:bg-primary/10",
+          result.state === "checking" && "opacity-60 cursor-wait",
+        )}
+      >
+        <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+          {result.state === "checking" ? "progress_activity" : "shield"}
+        </span>
+        {result.state === "checking" ? "VERIFYING…" : "VERIFY CHAIN"}
       </button>
     </div>
   );
@@ -715,12 +834,15 @@ export default function AdminPage() {
 
         {/* ── AUDIT tab ─────────────────────────────────────────────────── */}
         {activeTab === "audit" && (
-          <AuditTable
-            rows={audit}
-            search={auditSearch}
-            onSearch={setAuditSearch}
-            onExport={exportAudit}
-          />
+          <div className="space-y-unit-md">
+            <VerifyChainBadge />
+            <AuditTable
+              rows={audit}
+              search={auditSearch}
+              onSearch={setAuditSearch}
+              onExport={exportAudit}
+            />
+          </div>
         )}
       </main>
     </div>

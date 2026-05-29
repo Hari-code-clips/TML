@@ -106,7 +106,9 @@ async def synthesize(text: str, voice_id: str | None = None) -> bytes:
     }
 
     try:
-        async with httpx.AsyncClient(timeout=15.0) as client:
+        # 60s timeout — Turbo v2.5 takes 8–20s for paragraph-length text.
+        # Anything shorter cliffs into a browser-TTS fallback.
+        async with httpx.AsyncClient(timeout=60.0) as client:
             response = await client.post(url, json=payload, headers=headers)
     except httpx.TimeoutException as exc:
         raise ProviderUnavailable(f"ElevenLabs request timed out: {exc}") from exc

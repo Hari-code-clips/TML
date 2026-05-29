@@ -26,6 +26,7 @@ class SalesSubAgent(BaseSubAgent):
         "get_360_images",
         "book_test_drive",
         "reserve_vehicle",
+        "handoff_to_dealer",
     ]
 
     def _build_summary(self, structured: dict, entities: dict) -> str:

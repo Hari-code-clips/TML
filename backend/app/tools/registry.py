@@ -236,6 +236,69 @@ TOOL_REGISTRY: dict[str, Tool] = {}
 _token_store: GatedTokenStore = PostgresGatedTokenStore()
 
 
+# ---------------------------------------------------------------------------
+# READ_ONLY tool-result cache
+#
+# Catalog / RTO / EMI-quote-style tools are deterministic in their args — the
+# answer for the same (tool, args) tuple is stable for at least a few seconds.
+# Caching the response shaves real latency off every multi-tool turn:
+#   - Discovery + Configure turns hit `get_models` + `get_variant` repeatedly
+#   - The synthesizer chains often re-call `get_on_road_price` per variant
+# We only cache READ_ONLY; REVERSIBLE/GATED bypass the cache because their
+# whole purpose is to mutate state.
+# ---------------------------------------------------------------------------
+
+_READ_ONLY_CACHE: dict[str, tuple[dict, float]] = {}  # key -> (result, expires_at_monotonic)
+_READ_ONLY_CACHE_TTL_S = 90.0
+_READ_ONLY_CACHE_MAX = 512  # soft cap; oldest entry evicted on overflow
+_READ_ONLY_CACHE_STATS = {"hits": 0, "misses": 0, "stores": 0}
+
+
+def _cache_key(tool_name: str, args_hash: str) -> str:
+    return f"{tool_name}::{args_hash}"
+
+
+def _cache_get(tool_name: str, args_hash: str) -> dict | None:
+    entry = _READ_ONLY_CACHE.get(_cache_key(tool_name, args_hash))
+    if entry is None:
+        return None
+    result, expires_at = entry
+    if time.monotonic() > expires_at:
+        # Lazy expiry — drop the stale entry.
+        _READ_ONLY_CACHE.pop(_cache_key(tool_name, args_hash), None)
+        return None
+    return result
+
+
+def _cache_set(tool_name: str, args_hash: str, result: dict) -> None:
+    if len(_READ_ONLY_CACHE) >= _READ_ONLY_CACHE_MAX:
+        # Evict the oldest 5% so we don't thrash on a single store.
+        n = max(1, _READ_ONLY_CACHE_MAX // 20)
+        for key in list(_READ_ONLY_CACHE.keys())[:n]:
+            _READ_ONLY_CACHE.pop(key, None)
+    _READ_ONLY_CACHE[_cache_key(tool_name, args_hash)] = (
+        result,
+        time.monotonic() + _READ_ONLY_CACHE_TTL_S,
+    )
+
+
+def get_tool_cache_stats() -> dict:
+    """Snapshot of cache counters — wired into admin/observability later."""
+    return {
+        **_READ_ONLY_CACHE_STATS,
+        "size": len(_READ_ONLY_CACHE),
+        "ttl_seconds": _READ_ONLY_CACHE_TTL_S,
+    }
+
+
+def clear_tool_cache() -> None:
+    """Drop every cached entry. Used by tests / a kill-switch endpoint."""
+    _READ_ONLY_CACHE.clear()
+    _READ_ONLY_CACHE_STATS["hits"] = 0
+    _READ_ONLY_CACHE_STATS["misses"] = 0
+    _READ_ONLY_CACHE_STATS["stores"] = 0
+
+
 def _set_token_store(store: GatedTokenStore) -> None:
     """Replace the default token store (used by tests)."""
     global _token_store
@@ -429,6 +492,29 @@ async def execute_tool(
             pass
 
     # -----------------------------------------------------------------------
+    # READ_ONLY cache lookup — short-circuit before the handler runs.
+    # Cache misses fall through to the normal invoke + handler + audit path
+    # and the result is stored on success.
+    # -----------------------------------------------------------------------
+    cache_args_hash: str | None = None
+    if tool.reversibility == ReversibilityTag.READ_ONLY:
+        cache_args_hash = _canonical_args_hash(args)
+        cached = _cache_get(name, cache_args_hash)
+        if cached is not None:
+            _READ_ONLY_CACHE_STATS["hits"] += 1
+            await audit.log(
+                "tool.cache.hit",
+                session_id=ctx.session_id,
+                turn_id=ctx.turn_id,
+                tool=name,
+                reversibility=tool.reversibility.value,
+                latency_ms=0,
+                payload={"args_hash": cache_args_hash[:12]},
+            )
+            return cached
+        _READ_ONLY_CACHE_STATS["misses"] += 1
+
+    # -----------------------------------------------------------------------
     # Invoke the handler (READ_ONLY, REVERSIBLE, and GATED post-confirmation)
     # -----------------------------------------------------------------------
     await audit.log(
@@ -467,5 +553,10 @@ async def execute_tool(
         latency_ms=latency_ms,
         payload={"result_keys": list(result.keys()) if isinstance(result, dict) else []},
     )
+
+    # Store successful READ_ONLY results for the TTL window.
+    if cache_args_hash is not None and isinstance(result, dict):
+        _cache_set(name, cache_args_hash, result)
+        _READ_ONLY_CACHE_STATS["stores"] += 1
 
     return result

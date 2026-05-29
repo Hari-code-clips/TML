@@ -41,9 +41,15 @@ class Settings(BaseSettings):
     admin_phone_numbers: str = "+91 90000 00000,+91 90000 00001"
     cors_origins: str = "http://localhost:3000"
 
-    # Phase H — ElevenLabs TTS
+    # Phase H — ElevenLabs TTS (kept as fallback only)
     elevenlabs_api_key: str = ""
     elevenlabs_voice_id: str = "21m00Tcm4TlvDq8ikWAM"  # Rachel voice
+
+    # Sarvam — primary TTS, native Indian voices.
+    sarvam_api_key: str = ""
+    sarvam_voice: str = "anushka"
+    sarvam_language: str = "en-IN"
+    sarvam_model: str = "bulbul:v2"
 
 
 settings = Settings()

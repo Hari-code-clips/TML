@@ -202,8 +202,16 @@ export default function ModelCard({ data, onSendTurn }: ModelCardProps) {
         "overflow-hidden flex flex-col",
       )}
     >
-      {/* 1 — Hero image */}
-      <div className="relative w-full bg-surface-container aspect-[16/7]">
+      {/* 1 — Hero image. Unified cyan-tinted radial backdrop so this card
+          reads as part of the same design system as /explore featured and
+          /concierge hero. */}
+      <div
+        className="relative w-full aspect-[16/7] overflow-hidden"
+        style={{
+          background:
+            "radial-gradient(ellipse at 50% 60%, rgba(103,232,249,0.10) 0%, rgba(14,20,25,0.95) 65%, #0E1419 100%)",
+        }}
+      >
         <Image
           src={heroFailed ? PLACEHOLDER_IMAGE : heroUrl}
           alt={`${displayName} hero`}

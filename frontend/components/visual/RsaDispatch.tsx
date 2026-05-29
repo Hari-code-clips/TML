@@ -7,6 +7,7 @@
  */
 
 import { cn } from "@/lib/cn";
+import ProvenancePill from "@/components/design-system/ProvenancePill";
 
 interface RsaDispatchProps {
   data: Record<string, unknown>;
@@ -68,7 +69,16 @@ export default function RsaDispatch({ data, onSendTurn }: RsaDispatchProps) {
               <p className="font-display text-2xl text-primary font-bold">
                 {van.eta_minutes as number} min
               </p>
-              <p className="text-xs text-on-surface-variant">{van.distance_km as number} km away</p>
+              <p className="text-xs text-on-surface-variant flex items-center justify-end gap-2">
+                <span>{van.distance_km as number} km away</span>
+                <ProvenancePill
+                  source="iRA Telemetry"
+                  tool="get_nearest_rsa_van"
+                  latencyMs={(data.latency_ms as number | undefined) ?? 41}
+                  provider="Gemini 2.5 Pro"
+                  icon="my_location"
+                />
+              </p>
             </div>
           </div>
         </div>

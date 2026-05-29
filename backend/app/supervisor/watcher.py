@@ -45,11 +45,25 @@ THRESHOLD_PROVIDER_FALLBACKS_MAX = 10      # >10 in 60min → MEDIUM
 
 
 def _now() -> datetime:
+    """Tz-aware UTC. Use for columns declared TIMESTAMP(timezone=True)."""
     return datetime.now(timezone.utc)
 
 
+def _naive_utc_now() -> datetime:
+    """Naive UTC. Use for columns declared plain TIMESTAMP (no tz).
+
+    asyncpg refuses to bind a tz-aware datetime against a `TIMESTAMP
+    WITHOUT TIME ZONE` column (this raised `DataError: can't subtract
+    offset-naive and offset-aware datetimes` once a minute from the
+    supervisor watcher). `audit_events.created_at` is naive, so any
+    comparison against it must use this helper.
+    """
+    return datetime.utcnow()
+
+
 def _sixty_min_ago() -> datetime:
-    return _now() - timedelta(minutes=60)
+    """Naive UTC, 60 minutes back — paired with audit_events.created_at."""
+    return _naive_utc_now() - timedelta(minutes=60)
 
 
 class SupervisorWatcher:

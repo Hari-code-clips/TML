@@ -24,6 +24,17 @@ import LifestyleQuiz from "./LifestyleQuiz";
 import ModelRecommendationGrid from "./ModelRecommendationGrid";
 import VisualPayloadPlaceholder from "./VisualPayloadPlaceholder";
 
+// Previously-orphaned payload renderers — without these the demo apologises
+// "this visual is coming in a future milestone" any time an agent answers a
+// comparison / TCO / charger / service-slots / generated-image question.
+import ModelComparison from "./ModelComparison";
+import ChargerList from "./ChargerList";
+import TcoComparison from "./TcoComparison";
+import ServiceSlots from "./ServiceSlots";
+
+// Phase J — Warm dealer handoff with lead-score gauge.
+import DealerHandoff from "./DealerHandoff";
+
 // Phase D visual components
 import VisualizerResult from "./VisualizerResult";
 import TestDriveRoute from "./TestDriveRoute";
@@ -49,6 +60,8 @@ type VisualComponent = React.FC<{ data: Record<string, unknown>; onSendTurn?: (t
 const REGISTRY: Partial<Record<VisualPayload["type"], VisualComponent>> = {
   // Sales
   model_card: ModelCard,
+  model_comparison: ModelComparison,
+  generated_image: VisualizerResult, // shares VisualizerResult's image-grid shape
   // Finance
   emi_panel: EmiPanel,
   insurance_panel: InsurancePanel,
@@ -57,8 +70,12 @@ const REGISTRY: Partial<Record<VisualPayload["type"], VisualComponent>> = {
   // EV
   trip_map: TripMap,
   trip_plan: TripPlanCard,
+  charger_list: ChargerList,
+  tco_comparison: TcoComparison,
   // Subscription
   subscription_quote: SubscriptionQuote,
+  // Service
+  service_slots: ServiceSlots,
   // Service
   service_status: ServiceStatus,
   invoice_breakdown: EstimatedBillCard,
@@ -89,6 +106,8 @@ const REGISTRY: Partial<Record<VisualPayload["type"], VisualComponent>> = {
   // Phase I — Concierge Plus
   concierge_plus_tiers: ConciergePlusTiers,
   concierge_plus_status: ConciergePlusTiers,
+  // Phase J — Revenue acceleration: warm dealer handoff
+  dealer_handoff: DealerHandoff,
 };
 
 interface VisualPayloadRendererProps {
