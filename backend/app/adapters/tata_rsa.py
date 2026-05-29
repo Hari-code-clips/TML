@@ -60,8 +60,13 @@ async def dispatch_rsa(
     location: str,
     nature: str,
     customer_phone: str,
+    priority_dispatch: bool = False,
 ) -> dict:
-    """Dispatch an RSA van. Reversible within 10 minutes."""
+    """Dispatch an RSA van. Reversible within 10 minutes.
+
+    When priority_dispatch=True (Concierge Plus Gold/Platinum member), the ETA
+    is reduced by 30% and the response includes a priority_dispatch flag.
+    """
     dispatch_id = f"RSA-{str(uuid4())[:8].upper()}"
     reversible_until = (datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat()
 
@@ -69,7 +74,14 @@ async def dispatch_rsa(
     seed = f"{vin}{nature}"
     tech_idx = _hash_int(seed, len(_TECHNICIANS))
     technician = _TECHNICIANS[tech_idx]
-    eta_min = 20 + _hash_int(seed + "eta", 36)
+    eta_min_base = 20 + _hash_int(seed + "eta", 36)
+
+    # Plus priority: 30% faster
+    if priority_dispatch:
+        eta_min = max(5, int(eta_min_base * 0.70))
+    else:
+        eta_min = eta_min_base
+
     van_id = f"TM-{4000 + _hash_int(seed + 'van', 6000)}"
 
     return {
@@ -82,6 +94,8 @@ async def dispatch_rsa(
         "nature": nature,
         "customer_phone": customer_phone,
         "eta_minutes": eta_min,
+        "eta_minutes_baseline": eta_min_base,
+        "priority_dispatch": priority_dispatch,
         "status": "dispatched",
         "reversible_until": reversible_until,
         "helpline": "1800 209 8282",

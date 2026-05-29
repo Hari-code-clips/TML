@@ -47,6 +47,7 @@ interface ConciergeLayoutProps {
 interface DrawerApi {
   open: () => void;
   triggerVoice: () => void;
+  openWithMessage?: (msg: string) => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -67,8 +68,19 @@ export default function ConciergeLayout({
     function onOpenConcierge() {
       drawerApiRef.current?.open();
     }
+    function onOpenConciergeWithMessage(e: Event) {
+      const detail = (e as CustomEvent<{ message: string }>).detail;
+      drawerApiRef.current?.open();
+      if (detail?.message && drawerApiRef.current?.openWithMessage) {
+        drawerApiRef.current.openWithMessage(detail.message);
+      }
+    }
     window.addEventListener("tata:open-concierge", onOpenConcierge);
-    return () => window.removeEventListener("tata:open-concierge", onOpenConcierge);
+    window.addEventListener("tata:open-concierge-with-message", onOpenConciergeWithMessage);
+    return () => {
+      window.removeEventListener("tata:open-concierge", onOpenConcierge);
+      window.removeEventListener("tata:open-concierge-with-message", onOpenConciergeWithMessage);
+    };
   }, []);
 
   function handleMicPress() {

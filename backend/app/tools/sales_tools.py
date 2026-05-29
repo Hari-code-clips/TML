@@ -167,6 +167,7 @@ class GetOnRoadPriceParams(BaseModel):
     model_id: str
     variant: str | None = None
     city: str
+    customer_id: str | None = None
 
 
 class Get360ImagesParams(BaseModel):
@@ -304,8 +305,12 @@ async def _handle_get_on_road_price(
     model_id: str,
     variant: str | None = None,
     city: str = "Bengaluru",
+    customer_id: str | None = None,
 ) -> dict:
     """Compute on-road price for a model/variant in a city."""
+    from app.utils.plus_check import get_customer_plus_tier
+    from app.adapters.concierge_plus import _DISCOUNT
+
     catalog = await _get_catalog()
     model = next((m for m in catalog if m.get("id") == model_id), None)
     if model is None:
@@ -317,7 +322,7 @@ async def _handle_get_on_road_price(
     insurance_handling = round(ex_showroom * _INSURANCE_HANDLING_RATE)
     on_road = ex_showroom + rto_inr + insurance_handling
 
-    return {
+    result: dict[str, Any] = {
         "model_id": model_id,
         "display_name": model.get("display_name"),
         "variant": variant or "Base",
@@ -327,6 +332,21 @@ async def _handle_get_on_road_price(
         "insurance_handling_inr": insurance_handling,
         "on_road_inr": on_road,
     }
+
+    # Concierge Plus service discount note
+    tier = await get_customer_plus_tier(customer_id)
+    if tier:
+        discount_pct = _DISCOUNT.get(tier, 0)
+        if discount_pct:
+            result["plus_tier"] = tier
+            result["plus_service_discount_pct"] = discount_pct
+            result["plus_benefit_note"] = (
+                f"As a Plus {tier.title()} member, you receive {discount_pct}% off "
+                f"authorised service bills. On a typical ₹15,000 service you save "
+                f"₹{15000 * discount_pct // 100:,}."
+            )
+
+    return result
 
 
 async def _handle_get_360_images(

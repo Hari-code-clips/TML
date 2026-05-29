@@ -26,6 +26,7 @@ class GetServiceSlotsParams(BaseModel):
     city: str
     model_id: str
     preferred_center_id: str | None = None
+    customer_id: str | None = None
 
 
 class ExplainInvoiceLineParams(BaseModel):
@@ -63,9 +64,33 @@ async def _handle_get_service_slots(
     city: str,
     model_id: str,
     preferred_center_id: str | None = None,
+    customer_id: str | None = None,
 ) -> dict:
     from app.adapters.dealer_dms import get_service_slots
-    return await get_service_slots(city, model_id, preferred_center_id)
+    from app.utils.plus_check import get_customer_plus_tier, is_priority_tier
+    from datetime import datetime, timezone
+
+    result = await get_service_slots(city, model_id, preferred_center_id)
+
+    tier = await get_customer_plus_tier(customer_id)
+    if is_priority_tier(tier):
+        # Prepend a priority slot showing the earliest possible time
+        now = datetime.now(timezone.utc)
+        priority_slot = {
+            "center_id": "PLUS-PRIORITY",
+            "center_name": "Tata Concierge Plus — Priority Lane",
+            "slot_iso": now.replace(hour=7, minute=30, second=0, microsecond=0).isoformat(),
+            "duration_min": 90,
+            "service_type": "Priority Service Slot",
+            "price_estimate_inr": 0,
+            "plus_priority": True,
+            "plus_badge": "PLUS PRIORITY",
+            "plus_tier": tier,
+        }
+        result["slots"] = [priority_slot] + result.get("slots", [])
+        result["plus_priority_available"] = True
+
+    return result
 
 
 async def _handle_explain_invoice_line(invoice_id: str, line_item: str) -> dict:

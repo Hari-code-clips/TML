@@ -18,6 +18,9 @@ from app.tools import lifestyle_tools as lifestyle_tools  # noqa: F401
 # Phase D tools
 from app.tools import phase_d_tools as phase_d_tools  # noqa: F401
 
+# Phase I tools
+from app.tools import concierge_plus_tools as concierge_plus_tools  # noqa: F401
+
 __all__ = [
     "sales_tools",
     "shared_tools",
@@ -29,4 +32,5 @@ __all__ = [
     "roadside_tools",
     "lifestyle_tools",
     "phase_d_tools",
+    "concierge_plus_tools",
 ]

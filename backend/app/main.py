@@ -24,6 +24,7 @@ from app.api.auth import router as auth_router
 from app.api.catalog import router as catalog_router
 from app.api.voice import router as voice_router
 from app.api.agents import router as agents_router
+from app.api.plus import router as plus_router
 from app.config import settings
 from app.db.session import engine
 from app.middleware.security import SecurityHeadersMiddleware
@@ -180,3 +181,4 @@ app.include_router(admin_router, prefix="/api")
 app.include_router(visualize_router)
 app.include_router(voice_router, prefix="/api")
 app.include_router(agents_router, prefix="/api")
+app.include_router(plus_router, prefix="/api")

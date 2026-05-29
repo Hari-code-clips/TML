@@ -77,6 +77,22 @@ export default function RsaDispatch({ data, onSendTurn }: RsaDispatchProps) {
       {/* Dispatch confirmation */}
       {dispatch ? (
         <div className="bg-primary/5 border border-primary/30 rounded-xl p-4">
+          {/* Plus Priority badge */}
+          {Boolean(dispatch.plus_badge ?? data.priority_dispatch) && (
+            <div className="flex items-center gap-2 mb-2">
+              <span
+                className="font-mono text-[9px] uppercase tracking-widest bg-primary text-on-primary px-2 py-0.5 rounded-full"
+                data-testid="rsa-plus-priority-badge"
+              >
+                {String(dispatch.plus_badge ?? "PLUS PRIORITY")}
+              </span>
+              {dispatch.plus_tier != null && (
+                <span className="font-mono text-[9px] text-primary uppercase tracking-widest">
+                  {String(dispatch.plus_tier).toUpperCase()} MEMBER
+                </span>
+              )}
+            </div>
+          )}
           <p className="font-mono text-xs text-on-surface-variant uppercase tracking-wider mb-1">
             Dispatch confirmed
           </p>

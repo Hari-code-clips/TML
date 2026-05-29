@@ -6,6 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { cn } from "@/lib/cn";
 import { useAuth } from "@/lib/auth";
+import { usePlus } from "@/lib/usePlus";
 import PersonaSwitcher from "@/components/admin/PersonaSwitcher";
 
 // Official Tata Motors wordmark from Scene7 CDN — white via CSS filter
@@ -38,8 +39,15 @@ const ADMIN_LINKS = [
   { key: "fleet" as const, label: "FLEET", href: "/admin?tab=proactive" },
 ];
 
+const PLUS_TIER_STYLES: Record<string, string> = {
+  silver: "text-[#C0C0C0] border-[#C0C0C0]/50",
+  gold: "text-[#F0B100] border-[#F0B100]/50",
+  platinum: "text-primary border-primary/50",
+};
+
 function AvatarDropdown() {
   const { customer, isAuthenticated, logout } = useAuth();
+  const { tier: plusTier, isPlus } = usePlus();
   const [open, setOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -105,6 +113,14 @@ function AvatarDropdown() {
             {customer?.role === "admin" && (
               <span className="font-mono text-[9px] text-primary uppercase tracking-widest">
                 Admin
+              </span>
+            )}
+            {isPlus && plusTier && (
+              <span
+                className={`font-mono text-[9px] uppercase tracking-widest border px-2 py-0.5 rounded-full mt-1 inline-block ${PLUS_TIER_STYLES[plusTier] ?? ""}`}
+                data-testid="topbar-plus-badge"
+              >
+                PLUS {plusTier.toUpperCase()}
               </span>
             )}
           </div>

@@ -33,3 +33,6 @@ import app.agents.loyalty_tier.agent  # noqa: F401
 import app.agents.referral_concierge.agent  # noqa: F401
 import app.agents.family_lifecycle.agent  # noqa: F401
 import app.agents.carbon_coach.agent  # noqa: F401
+
+# Phase I — Concierge Plus
+import app.agents.concierge_plus.agent  # noqa: F401

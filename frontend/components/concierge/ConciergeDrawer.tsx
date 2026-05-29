@@ -24,6 +24,7 @@ import { useConversationStore } from "@/lib/store";
 import { useTurnStreamWithContext } from "@/lib/useTurnStreamWithContext";
 import { createSpeechRecognition, type VoiceState } from "@/lib/voice";
 import type { TabKey } from "@/components/design-system/TabNav";
+import { usePlus } from "@/lib/usePlus";
 
 // ---------------------------------------------------------------------------
 // Props
@@ -34,7 +35,7 @@ interface ConciergeDrawerProps {
   /** When true, the drawer starts open (e.g. /concierge model-detail route). */
   defaultOpen?: boolean;
   /** Ref callback so ConciergeLayout can open the drawer programmatically. */
-  onRef?: (api: { open: () => void; triggerVoice: () => void }) => void;
+  onRef?: (api: { open: () => void; triggerVoice: () => void; openWithMessage: (msg: string) => void }) => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -81,6 +82,7 @@ export default function ConciergeDrawer({
   } = useConversationStore();
 
   const { send } = useTurnStreamWithContext(sessionId, currentTab);
+  const { tier: plusTier, isPlus } = usePlus();
   const transcriptEndRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<ReturnType<typeof createSpeechRecognition> | null>(null);
   const greeted = useRef<string>("");
@@ -97,6 +99,13 @@ export default function ConciergeDrawer({
         setIsOpen(true);
         // small delay so drawer renders before voice starts
         setTimeout(toggleVoice, 300);
+      },
+      openWithMessage: (msg: string) => {
+        setIsOpen(true);
+        // Set the message in the input after a brief delay for drawer to render
+        setTimeout(() => {
+          setInputValue(msg);
+        }, 100);
       },
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -275,9 +284,26 @@ export default function ConciergeDrawer({
               </span>
             </div>
             <div>
-              <span className="font-display font-bold text-body-md text-on-surface leading-none">
-                Tata AI
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="font-display font-bold text-body-md text-on-surface leading-none">
+                  Tata AI
+                </span>
+                {/* Concierge Plus tier pill */}
+                {isPlus && plusTier && (
+                  <span
+                    className={`font-mono text-[8px] uppercase tracking-widest px-1.5 py-0.5 rounded-full border ${
+                      plusTier === "platinum"
+                        ? "text-primary border-primary/50"
+                        : plusTier === "gold"
+                          ? "text-[#F0B100] border-[#F0B100]/50"
+                          : "text-[#C0C0C0] border-[#C0C0C0]/50"
+                    }`}
+                    data-testid="drawer-plus-badge"
+                  >
+                    {plusTier.toUpperCase()}
+                  </span>
+                )}
+              </div>
               {/* Active Agent pill */}
               <div className="flex items-center gap-1 mt-[2px]">
                 <span className="w-1.5 h-1.5 rounded-full bg-status-success inline-block" aria-hidden="true" />

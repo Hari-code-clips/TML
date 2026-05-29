@@ -28,6 +28,7 @@ class DispatchRsaParams(BaseModel):
     location: str
     nature: str
     customer_phone: str
+    customer_id: str | None = None
 
 
 class CancelRsaDispatchParams(BaseModel):
@@ -54,9 +55,18 @@ async def _handle_dispatch_rsa(
     location: str,
     nature: str,
     customer_phone: str,
+    customer_id: str | None = None,
 ) -> dict:
     from app.adapters.tata_rsa import dispatch_rsa
-    return await dispatch_rsa(vin, location, nature, customer_phone)
+    from app.utils.plus_check import get_customer_plus_tier, is_priority_tier
+
+    tier = await get_customer_plus_tier(customer_id)
+    priority = is_priority_tier(tier)
+    result = await dispatch_rsa(vin, location, nature, customer_phone, priority_dispatch=priority)
+    if priority:
+        result["plus_tier"] = tier
+        result["plus_badge"] = "PLUS PRIORITY"
+    return result
 
 
 async def _handle_cancel_rsa_dispatch(dispatch_id: str) -> dict:

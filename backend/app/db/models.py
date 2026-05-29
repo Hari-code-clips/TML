@@ -517,6 +517,82 @@ class RefreshToken(Base):
     )
 
 
+# ---------------------------------------------------------------------------
+# Phase I — Tata Concierge Plus
+# ---------------------------------------------------------------------------
+
+
+class ConciergePlusSubscription(Base):
+    """Concierge Plus membership subscription — silver | gold | platinum."""
+
+    __tablename__ = "concierge_plus_subscriptions"
+
+    id: Mapped[str] = mapped_column(
+        PG_UUID(as_uuid=False),
+        primary_key=True,
+        server_default=sa_text("gen_random_uuid()"),
+    )
+    customer_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("customers.id"), nullable=False
+    )
+    # silver | gold | platinum
+    tier: Mapped[str] = mapped_column(Text, nullable=False)
+    # active | paused | cancelled | expired
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="active")
+    started_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.now(), nullable=False
+    )
+    expires_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), nullable=False)
+    paused_until: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True), nullable=True)
+    amount_paid_inr: Mapped[int] = mapped_column(Integer, nullable=False)
+    cancellation_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    customer: Mapped["Customer"] = relationship("Customer")
+    benefit_usages: Mapped[list["ConciergePlusBenefitUsage"]] = relationship(
+        "ConciergePlusBenefitUsage", back_populates="subscription"
+    )
+
+    __table_args__ = (
+        Index("cps_customer_status_idx", "customer_id", "status"),
+    )
+
+
+class ConciergePlusBenefitUsage(Base):
+    """Individual Concierge Plus benefit redemption events."""
+
+    __tablename__ = "concierge_plus_benefit_usage"
+
+    id: Mapped[int] = mapped_column(
+        BigInteger,
+        Identity(always=False, start=1, increment=1),
+        primary_key=True,
+        autoincrement=True,
+    )
+    subscription_id: Mapped[str] = mapped_column(
+        PG_UUID(as_uuid=False),
+        ForeignKey("concierge_plus_subscriptions.id"),
+        nullable=False,
+    )
+    # rsa_dispatch | loaner_day | chauffeur_trip | service_discount | launch_preview
+    benefit_type: Mapped[str] = mapped_column(Text, nullable=False)
+    used_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.now(), nullable=False
+    )
+    ref_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    meta: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+
+    subscription: Mapped["ConciergePlusSubscription"] = relationship(
+        "ConciergePlusSubscription", back_populates="benefit_usages"
+    )
+
+    __table_args__ = (
+        Index("cps_usage_sub_idx", "subscription_id", "used_at"),
+    )
+
+
 class ConsentRecord(Base):
     """DPDP consent records — one row per consent action."""
 

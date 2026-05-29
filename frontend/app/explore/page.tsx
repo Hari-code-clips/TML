@@ -20,6 +20,7 @@ import VisualPayloadRenderer from "@/components/visual/VisualPayloadRenderer";
 import { useConversationStore } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
 import PersonaSwitcher from "@/components/admin/PersonaSwitcher";
+import { usePlus } from "@/lib/usePlus";
 
 // Scene7 hero URL builder
 function scene7Url(key: string, preset: string = "$T1x1-L$"): string {
@@ -374,10 +375,16 @@ const EVENTS = [
 
 function WelcomeStrip() {
   const { customer, isAuthenticated } = useAuth();
+  const { tier: plusTier, isPlus } = usePlus();
 
-  const greeting = isAuthenticated && customer?.name
-    ? `Welcome back, ${customer.name}.`
-    : "Welcome, Commander.";
+  let greeting = "Welcome, Commander.";
+  if (isAuthenticated && customer?.name) {
+    if (isPlus && plusTier) {
+      greeting = `Welcome back, Plus ${plusTier.charAt(0).toUpperCase() + plusTier.slice(1)} member.`;
+    } else {
+      greeting = `Welcome back, ${customer.name}.`;
+    }
+  }
 
   return (
     <div className="px-6 py-8 max-w-[1400px] mx-auto grid grid-cols-1 md:grid-cols-2 gap-4" data-testid="welcome-strip">

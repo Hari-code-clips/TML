@@ -42,6 +42,7 @@ import LoyaltyCard from "./LoyaltyCard";
 import ReferralLink from "./ReferralLink";
 import LifecycleMilestone from "./LifecycleMilestone";
 import CarbonCoach from "./CarbonCoach";
+import ConciergePlusTiers from "./ConciergePlusTiers";
 
 type VisualComponent = React.FC<{ data: Record<string, unknown>; onSendTurn?: (text: string) => void }>;
 
@@ -85,6 +86,9 @@ const REGISTRY: Partial<Record<VisualPayload["type"], VisualComponent>> = {
   referral_link: ReferralLink,
   lifecycle_milestone: LifecycleMilestone,
   carbon_coach: CarbonCoach,
+  // Phase I — Concierge Plus
+  concierge_plus_tiers: ConciergePlusTiers,
+  concierge_plus_status: ConciergePlusTiers,
 };
 
 interface VisualPayloadRendererProps {

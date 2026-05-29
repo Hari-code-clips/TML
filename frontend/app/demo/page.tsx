@@ -49,6 +49,7 @@ const CHAPTER_SUGGESTIONS: Record<number, string> = {
   4: "What should I check on my first drive experience?",
   5: "Plan an EV road trip from Bangalore to Mysore",
   6: "I have a tyre burst on the highway — help!",
+  7: "Tell me about Tata Concierge Plus tiers",
 };
 
 // ---------------------------------------------------------------------------
@@ -380,6 +381,97 @@ function StageRenderer({ chapter }: { chapter: Chapter }) {
 
     case "rsa_dispatch":
       return <RsaDispatch data={props} />;
+
+    case "concierge_plus_enrolment": {
+      type TierInfo = { tier: string; display_name: string; price_label: string; tagline: string; pulsing?: boolean };
+      const tiers = props.tiers as TierInfo[];
+      const selectedTier = props.selected_tier as string;
+      const proof = props.priority_proof as {
+        scenario: string;
+        baseline_eta_minutes: number;
+        priority_eta_minutes: number;
+        plus_badge: string;
+        label: string;
+        baseline_label: string;
+      };
+
+      const TIER_ACCENT: Record<string, string> = {
+        silver: "#C0C0C0",
+        gold: "#F0B100",
+        platinum: "#00D9FF",
+      };
+
+      return (
+        <div className="flex flex-col gap-unit-md">
+          {/* Tier cards */}
+          <div className="grid grid-cols-3 gap-3">
+            {tiers.map((t) => {
+              const accent = TIER_ACCENT[t.tier] ?? "#67E8F9";
+              const isSelected = t.tier === selectedTier;
+              return (
+                <div
+                  key={t.tier}
+                  className="relative rounded-xl border p-4 flex flex-col gap-2"
+                  style={{
+                    borderColor: isSelected ? accent : "rgba(255,255,255,0.1)",
+                    boxShadow: isSelected ? `0 0 20px 0 ${accent}33` : "none",
+                    background: "rgba(255,255,255,0.04)",
+                    animation: t.pulsing ? "pulse 2s infinite" : "none",
+                  }}
+                  data-testid={`demo-plus-tier-${t.tier}`}
+                >
+                  {isSelected && (
+                    <span
+                      className="absolute -top-2.5 left-1/2 -translate-x-1/2 font-mono text-[8px] uppercase tracking-widest px-2 py-0.5 rounded-full text-on-primary"
+                      style={{ backgroundColor: accent, color: "#0A0F12" }}
+                    >
+                      SELECTED
+                    </span>
+                  )}
+                  <p className="font-mono text-[9px] uppercase tracking-widest" style={{ color: accent }}>
+                    Concierge Plus
+                  </p>
+                  <p className="font-display font-bold text-on-surface">{t.display_name}</p>
+                  <p className="font-mono font-bold text-xl" style={{ color: accent }}>
+                    &#8377;{t.price_label}
+                  </p>
+                  <p className="text-on-surface-variant text-[11px]">{t.tagline}</p>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Priority proof card */}
+          {proof && (
+            <div
+              className="rounded-xl border border-primary/40 bg-primary/5 p-unit-md"
+              data-testid="demo-plus-priority-proof"
+            >
+              <p className="font-mono text-[10px] text-on-surface-variant uppercase tracking-widest mb-3">
+                Cross-agent priority effect — {proof.scenario}
+              </p>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="bg-surface-container rounded-lg p-3 flex flex-col gap-1">
+                  <p className="font-mono text-[9px] text-on-surface-variant uppercase tracking-widest">Standard</p>
+                  <p className="font-display font-bold text-headline-sm text-on-surface-variant">
+                    {proof.baseline_label}
+                  </p>
+                </div>
+                <div className="relative bg-primary/10 border border-primary/40 rounded-lg p-3 flex flex-col gap-1">
+                  <span className="absolute -top-2 left-1/2 -translate-x-1/2 font-mono text-[8px] uppercase tracking-widest bg-primary text-on-primary px-2 py-0.5 rounded-full">
+                    {proof.plus_badge}
+                  </span>
+                  <p className="font-mono text-[9px] text-primary uppercase tracking-widest">Plus Gold</p>
+                  <p className="font-display font-bold text-headline-sm text-primary">
+                    {proof.label}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
 
     default:
       return (

@@ -62,13 +62,14 @@ import type { TheaterAgentSlot } from "@/lib/store";
 // ---------------------------------------------------------------------------
 
 describe("G.1 — Demo script", () => {
-  it("has exactly 7 chapters", () => {
-    expect(DEMO_CHAPTERS).toHaveLength(7);
+  it("has at least 7 chapters (Phase I adds chapter 8)", () => {
+    expect(DEMO_CHAPTERS.length).toBeGreaterThanOrEqual(7);
   });
 
-  it("chapter ids are sequential 1–7", () => {
+  it("chapter ids are sequential starting from 1", () => {
     const ids = DEMO_CHAPTERS.map((c) => c.id);
-    expect(ids).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    const expected = Array.from({ length: DEMO_CHAPTERS.length }, (_, i) => i + 1);
+    expect(ids).toEqual(expected);
   });
 
   it("each chapter has title, narration, behind_scenes and stage_kind", () => {

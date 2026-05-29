@@ -588,14 +588,29 @@ class RequestLoanerVehicleParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
     service_booking_id: str
     vehicle_class: str = "compact_suv"
+    customer_id: str | None = None
 
 
 async def _handle_request_loaner_vehicle(
     service_booking_id: str,
     vehicle_class: str = "compact_suv",
+    customer_id: str | None = None,
 ) -> dict:
     from app.adapters.dealer_dms import request_loaner_vehicle
-    return await request_loaner_vehicle(service_booking_id, vehicle_class)
+    from app.utils.plus_check import get_customer_plus_tier, is_priority_tier
+
+    tier = await get_customer_plus_tier(customer_id)
+    result = await request_loaner_vehicle(service_booking_id, vehicle_class)
+
+    if is_priority_tier(tier):
+        result["plus_pre_approved"] = True
+        result["plus_tier"] = tier
+        result["cost_per_day_inr"] = 0
+        result["pre_approval_note"] = (
+            f"Pre-approved for Concierge Plus {tier.title()} member — "
+            "no deposit required, deducted from your annual loaner quota."
+        )
+    return result
 
 
 register_tool(Tool(

@@ -19,7 +19,8 @@ export type StageKind =
   | "reservation"
   | "first_drive"
   | "ev_trip"
-  | "rsa_dispatch";
+  | "rsa_dispatch"
+  | "concierge_plus_enrolment";
 
 export interface Chapter {
   id: number;
@@ -337,6 +338,59 @@ export const DEMO_CHAPTERS: Chapter[] = [
       dispatch: {
         dispatch_id: "RSA-992-TX",
         confirmed_at: new Date().toISOString(),
+        // Priya becomes Plus Gold before this chapter — badge surfaces here
+        plus_badge: "PLUS PRIORITY",
+        plus_tier: "gold",
+      },
+    },
+  },
+
+  // ── Chapter 8: Concierge Plus — top priority ──────────────────────────────
+  {
+    id: 8,
+    title: "Concierge Plus — top priority",
+    subtitle: "Membership enrolment — cross-agent priority routing activated",
+    duration_ms: 14000,
+    narration:
+      "Six months in, Priya upgrades to Concierge Plus Gold for ₹14,999. Free roadside assistance, 15% off service, and 10 loaner days per year. Watch what happens next time she calls.",
+    behind_scenes: [
+      "Concierge Plus agent dispatched",
+      "Customer Profile Agent recording life_event: subscribed_to_plus (tier=gold)",
+      "Cross-agent priority routing activated for cust_priya_002",
+      "Outcome: conversion=1.0 captured",
+    ],
+    stage_kind: "concierge_plus_enrolment",
+    stage_props: {
+      selected_tier: "gold",
+      tiers: [
+        {
+          tier: "silver",
+          display_name: "Silver",
+          price_label: "4,999",
+          tagline: "Priority access to every Tata service.",
+        },
+        {
+          tier: "gold",
+          display_name: "Gold",
+          price_label: "14,999",
+          tagline: "All Silver benefits, plus free RSA and EV perks.",
+          pulsing: true,
+        },
+        {
+          tier: "platinum",
+          display_name: "Platinum",
+          price_label: "39,999",
+          tagline: "The complete ownership experience.",
+        },
+      ],
+      // After enrolment — comparison RSA card
+      priority_proof: {
+        scenario: "Next RSA call — NH-44",
+        baseline_eta_minutes: 14,
+        priority_eta_minutes: 8,
+        plus_badge: "PLUS GOLD PRIORITY",
+        label: "8 min (priority)",
+        baseline_label: "14 min (standard)",
       },
     },
   },

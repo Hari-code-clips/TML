@@ -61,6 +61,12 @@ class Intent(BaseModel):
         "suggest_test_drive",
         "track_delivery",
         "upgrade_recommendation",
+        # Phase I — Concierge Plus
+        "view_plus_tiers",
+        "subscribe_plus",
+        "check_plus_status",
+        "redeem_plus_benefit",
+        "cancel_plus",
     ]
     confidence: float
     primary: bool
@@ -213,4 +219,10 @@ INTENT_TO_AGENTS: dict[str, list[str]] = {
     "suggest_test_drive": ["test_drive_coach"],
     "track_delivery": ["delivery_tracker"],
     "upgrade_recommendation": ["upgrade_concierge"],
+    # Phase I — Concierge Plus
+    "view_plus_tiers":    ["concierge_plus"],
+    "subscribe_plus":     ["concierge_plus"],
+    "check_plus_status":  ["concierge_plus"],
+    "redeem_plus_benefit": ["concierge_plus"],
+    "cancel_plus":        ["concierge_plus"],
 }

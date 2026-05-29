@@ -14,6 +14,7 @@ import WarrantyStatus from "@/components/visual/WarrantyStatus";
 import CarbonCoach from "@/components/visual/CarbonCoach";
 import LifecycleMilestone from "@/components/visual/LifecycleMilestone";
 import { useConversationStore } from "@/lib/store";
+import { usePlus } from "@/lib/usePlus";
 import { cn } from "@/lib/cn";
 
 // ---------------------------------------------------------------------------
@@ -169,7 +170,20 @@ function ConciergeReminder({ onDismiss, onAssist }: { onDismiss: () => void; onA
 // Ownership Profile hero band
 // ---------------------------------------------------------------------------
 
+const PLUS_TIER_STYLES: Record<string, { color: string; border: string }> = {
+  silver: { color: "text-[#C0C0C0]",  border: "border-[#C0C0C0]/50" },
+  gold:   { color: "text-[#F0B100]",  border: "border-[#F0B100]/50" },
+  platinum: { color: "text-primary", border: "border-primary/50" },
+};
+
 function OwnershipProfile() {
+  const { tier: plusTier, isPlus, startedAt } = usePlus();
+  const plusStyle = plusTier ? PLUS_TIER_STYLES[plusTier] : null;
+
+  const memberSinceYear = startedAt
+    ? new Date(startedAt).toLocaleDateString("en-IN", { month: "short", year: "numeric" }).toUpperCase()
+    : null;
+
   return (
     <div
       className="bg-surface-container-low border-l-4 border-primary border border-outline-variant rounded-xl px-unit-lg py-unit-md flex flex-col sm:flex-row sm:items-center justify-between gap-unit-md"
@@ -186,6 +200,21 @@ function OwnershipProfile() {
           <span className="font-mono text-label-mono text-on-surface-variant">
             VIN: MAT92000X8J10442
           </span>
+          {/* Concierge Plus membership line */}
+          {isPlus && plusTier && plusStyle && (
+            <span
+              className={`flex items-center gap-1 border rounded-full px-unit-sm py-[3px] font-mono text-[10px] uppercase tracking-widest ${plusStyle.color} ${plusStyle.border}`}
+              data-testid="my-vehicle-plus-badge"
+            >
+              <span className="material-symbols-outlined text-[12px]" aria-hidden="true">workspace_premium</span>
+              MEMBERSHIP — PLUS {plusTier.toUpperCase()}
+              {memberSinceYear && (
+                <span className="text-on-surface-variant/70 normal-case tracking-normal ml-1">
+                  since {memberSinceYear}
+                </span>
+              )}
+            </span>
+          )}
         </div>
       </div>
 
