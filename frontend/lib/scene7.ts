@@ -18,7 +18,7 @@ export function scene7Url(
   preset: Scene7Preset = "$BA-1920-925-D$",
 ): string {
   if (!imageKey) return PLACEHOLDER_IMAGE;
-  return `https://s7ap1.scene7.com/is/image/tatamotors/${encodeURIComponent(imageKey)}?${preset}&fit=crop&fmt=avif-alpha`;
+  return `https://s7ap1.scene7.com/is/image/tatamotors/${encodeURIComponent(imageKey)}?${preset}&fmt=avif-alpha`;
 }
 
 /**

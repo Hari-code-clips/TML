@@ -17,19 +17,75 @@ import { cn } from "@/lib/cn";
 import { scene7Url } from "@/lib/scene7";
 
 /**
- * Verified Scene7 hero keys from data/catalog_scraped.json — these all
- * return HTTP 200. The page accepts ?model=<id> to swap the hero.
+ * Verified Scene7 hero keys from data/catalog_scraped.json — every key
+ * here was curl'd to HTTP 200. Each model has 2-4 angle keys so the
+ * Rotate L/R buttons cycle through different vehicle angles ("360 view"
+ * — a pragmatic substitute for true 360° spin which would require 36+
+ * frames Tata's CDN doesn't expose).
+ *
+ * `ns` is the Scene7 namespace: "tatamotors" or "tatapassenger".
  */
-const MODEL_HERO_KEYS: Record<string, { key: string; displayName: string; tagline: string }> = {
-  curvv_ev:   { key: "curvv-ev",        displayName: "Tata Curvv EV",   tagline: "Drive the Curvv" },
-  nexon_ev:   { key: "oxide",           displayName: "Tata Nexon.ev",   tagline: "Drive Better Tomorrow" },
-  harrier_ev: { key: "harrier-ev-nav",  displayName: "Tata Harrier.ev", tagline: "Power. Reimagined." },
-  punch_ev:   { key: "punch-ev-fearlessyellow-new", displayName: "Tata Punch.ev",   tagline: "Empowered Mobility" },
-  curvv_ice:  { key: "navigation-5",    displayName: "Tata Curvv",      tagline: "Where SUV muscle meets coupé finesse" },
-  nexon_ice:  { key: "navigation-2",    displayName: "Tata Nexon",      tagline: "It's #WayAhead" },
-  harrier_ice:{ key: "1920x925-h-s",    displayName: "Tata Harrier",    tagline: "We are Warriors, We are Harriers" },
-  safari:     { key: "safari-red-dark-navigation", displayName: "Tata Safari", tagline: "Reclaim Your Life" },
+interface AngleKey { key: string; ns: "tatamotors" | "tatapassenger" }
+interface HeroModel { angles: AngleKey[]; displayName: string; tagline: string }
+
+const MODEL_HERO_KEYS: Record<string, HeroModel> = {
+  curvv_ev: {
+    angles: [
+      { key: "curvv-ev",         ns: "tatamotors"     },
+      { key: "curv-ev-emp-vs",   ns: "tatapassenger"  },
+    ],
+    displayName: "Tata Curvv EV",
+    tagline: "Drive the Curvv",
+  },
+  nexon_ev: {
+    angles: [
+      { key: "oxide",                       ns: "tatamotors"    },
+      { key: "nexon-ev-empowered-oxide",    ns: "tatapassenger" },
+    ],
+    displayName: "Tata Nexon.ev",
+    tagline: "Drive Better Tomorrow",
+  },
+  harrier_ev: {
+    angles: [
+      { key: "harrier-ev-nav", ns: "tatamotors" },
+    ],
+    displayName: "Tata Harrier.ev",
+    tagline: "Power. Reimagined.",
+  },
+  punch_ev: {
+    angles: [
+      { key: "punch-ev-fearlessyellow-new", ns: "tatamotors"    },
+      { key: "punch-ev-fearlessyellow",     ns: "tatapassenger" },
+    ],
+    displayName: "Tata Punch.ev",
+    tagline: "Empowered Mobility",
+  },
+  curvv_ice: {
+    angles: [{ key: "home-banner-without-price", ns: "tatamotors" }],
+    displayName: "Tata Curvv",
+    tagline: "Where SUV muscle meets coupé finesse",
+  },
+  nexon_ice: {
+    angles: [{ key: "navigation-2", ns: "tatamotors" }],
+    displayName: "Tata Nexon",
+    tagline: "It's #WayAhead",
+  },
+  harrier_ice: {
+    angles: [{ key: "1920x925-h-s", ns: "tatamotors" }],
+    displayName: "Tata Harrier",
+    tagline: "We are Warriors, We are Harriers",
+  },
+  safari: {
+    angles: [{ key: "safari-red-dark-navigation", ns: "tatamotors" }],
+    displayName: "Tata Safari",
+    tagline: "Reclaim Your Life",
+  },
 };
+
+function angleUrl(angle: AngleKey): string {
+  // fit=crop is omitted — it returns 403 against several Tata Scene7 presets.
+  return `https://s7ap1.scene7.com/is/image/${angle.ns}/${angle.key}?$BA-1920-925-D$&fmt=avif-alpha`;
+}
 
 const COLOR_PALETTE = [
   { key: "cyan",  hex: "#67E8F9", label: "Cosmic Cyan" },
@@ -55,13 +111,29 @@ export default function ConciergePage() {
   const [activeColor, setActiveColor] = useState("cyan");
   const [activeVariant, setActiveVariant] = useState("creative-45");
   const [imageFailed, setImageFailed] = useState(false);
+  const [angleIndex, setAngleIndex] = useState(0);
+  const [isRotating, setIsRotating] = useState(false);
   const drawerApiRef = useRef<{ open: () => void; triggerVoice: () => void } | null>(null);
 
   const { setSuggestedNextActions, suggestedNextActions } = useConversationStore();
   const searchParams = useSearchParams();
   const modelId = searchParams.get("model") ?? "curvv_ev";
   const heroModel = MODEL_HERO_KEYS[modelId] ?? MODEL_HERO_KEYS.curvv_ev;
-  const heroImage = scene7Url(heroModel.key, "$BA-1920-925-D$");
+  const currentAngle = heroModel.angles[angleIndex % heroModel.angles.length];
+  const heroImage = angleUrl(currentAngle);
+
+  function rotateLeft() {
+    setIsRotating(true);
+    setAngleIndex((i) => (i - 1 + heroModel.angles.length) % heroModel.angles.length);
+    setTimeout(() => setIsRotating(false), 250);
+    setImageFailed(false);
+  }
+  function rotateRight() {
+    setIsRotating(true);
+    setAngleIndex((i) => (i + 1) % heroModel.angles.length);
+    setTimeout(() => setIsRotating(false), 250);
+    setImageFailed(false);
+  }
 
   // Seed chips + force-open the drawer (defensive against hydration races)
   useEffect(() => {
@@ -92,12 +164,16 @@ export default function ConciergePage() {
           >
             {!imageFailed ? (
               <Image
+                key={`${modelId}-${angleIndex}`}
                 src={heroImage}
-                alt={heroModel.displayName}
+                alt={`${heroModel.displayName} — angle ${angleIndex + 1} of ${heroModel.angles.length}`}
                 fill
                 unoptimized
                 priority
-                className="object-contain object-center"
+                className={cn(
+                  "object-contain object-center transition-all duration-300",
+                  isRotating ? "opacity-50 scale-95" : "opacity-100 scale-100",
+                )}
                 onError={() => setImageFailed(true)}
               />
             ) : (
@@ -123,13 +199,27 @@ export default function ConciergePage() {
               </p>
             </div>
 
-            {/* 360 VIEW badge */}
+            {/* 360 VIEW badge — rotate L/R cycles through angle keys */}
             <div className="absolute bottom-unit-md left-1/2 -translate-x-1/2 flex items-center gap-unit-sm bg-surface-container/90 border border-outline-variant rounded-full px-unit-md py-unit-sm backdrop-blur-sm">
-              <button aria-label="Rotate left" className="text-on-surface-variant hover:text-primary transition-colors">
+              <button
+                onClick={rotateLeft}
+                aria-label="Previous angle"
+                disabled={heroModel.angles.length < 2}
+                className="text-on-surface-variant hover:text-primary transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                data-testid="concierge-rotate-left"
+              >
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">rotate_left</span>
               </button>
-              <span className="font-mono text-label-mono text-on-surface tracking-widest">360 VIEW</span>
-              <button aria-label="Rotate right" className="text-on-surface-variant hover:text-primary transition-colors">
+              <span className="font-mono text-label-mono text-on-surface tracking-widest">
+                360 VIEW · {angleIndex + 1}/{heroModel.angles.length}
+              </span>
+              <button
+                onClick={rotateRight}
+                aria-label="Next angle"
+                disabled={heroModel.angles.length < 2}
+                className="text-on-surface-variant hover:text-primary transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                data-testid="concierge-rotate-right"
+              >
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">rotate_right</span>
               </button>
             </div>

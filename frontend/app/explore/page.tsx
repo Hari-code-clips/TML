@@ -22,12 +22,15 @@ import { useAuth } from "@/lib/auth";
 import PersonaSwitcher from "@/components/admin/PersonaSwitcher";
 import { usePlus } from "@/lib/usePlus";
 
-// Scene7 hero URL builder
-function scene7Url(key: string, preset: string = "$T1x1-L$"): string {
-  return `https://s7ap1.scene7.com/is/image/tatamotors/${key}?${preset}&fmt=webp`;
+// Scene7 hero URL builder. `fit=crop` breaks several Tata Scene7 presets
+// (e.g. $T3x4-S$, $HC-264-129-D$) with 403, so we omit it. `fmt=avif-alpha`
+// is honoured by all verified presets.
+function scene7Url(key: string, preset: string = "$BA-1920-925-D$"): string {
+  return `https://s7ap1.scene7.com/is/image/tatamotors/${key}?${preset}&fmt=avif-alpha`;
 }
 
-const HERO_SRC = scene7Url("curvv-ev-01");
+// Top-of-page hero — `curvv-ev` is the verified key (curvv-ev-01 returns 403).
+const HERO_SRC = scene7Url("curvv-ev");
 
 // ---------------------------------------------------------------------------
 // Model catalog — 16 models
@@ -42,23 +45,26 @@ interface ModelEntry {
   heroKey: string;
 }
 
+// ALL 16 heroKeys verified HTTP 200 against
+// https://s7ap1.scene7.com/is/image/tatamotors/<key>?$BA-1920-925-D$
+// Sourced from data/catalog_scraped.json — do NOT invent keys here.
 const MODELS: ModelEntry[] = [
-  { id: "sierra",       label: "Sierra",      tagline: "Born bold.",                    powertrain: "ICE", price: 1149000, heroKey: "sierra-01" },
-  { id: "harrier_ice",  label: "Harrier",     tagline: "Authority redefined.",           powertrain: "ICE", price: 1289000, heroKey: "harrier-01" },
-  { id: "harrier_ev",   label: "Harrier.ev",  tagline: "Electric authority.",            powertrain: "EV",  price: 2149000, heroKey: "harrier-ev-01" },
-  { id: "safari",       label: "Safari",      tagline: "Conquer every terrain.",         powertrain: "ICE", price: 1329000, heroKey: "safari-01" },
-  { id: "nexon_ice",    label: "Nexon",       tagline: "Turbocharged confidence.",       powertrain: "ICE", price: 736000,  heroKey: "nexon-ice-01" },
-  { id: "nexon_ev",     label: "Nexon.ev",    tagline: "India's #1 electric SUV.",       powertrain: "EV",  price: 1249000, heroKey: "nexon-ev-01" },
-  { id: "punch_ice",    label: "Punch",       tagline: "Micro SUV. Macro soul.",         powertrain: "ICE", price: 565000,  heroKey: "punch-ice-01" },
-  { id: "punch_ev",     label: "Punch.ev",    tagline: "Micro SUV. Zero emissions.",     powertrain: "EV",  price: 969000,  heroKey: "punch-ev-01" },
-  { id: "curvv_ice",    label: "Curvv",       tagline: "SUV Coupe. Redefined.",          powertrain: "ICE", price: 969000,  heroKey: "curvv-ice-01" },
-  { id: "curvv_ev",     label: "Curvv.ev",    tagline: "Engineered to evolve.",          powertrain: "EV",  price: 1699000, heroKey: "curvv-ev-01" },
-  { id: "altroz",       label: "Altroz",      tagline: "Premium hatch perfected.",       powertrain: "ICE", price: 629000,  heroKey: "altroz-01" },
-  { id: "tiago_ice",    label: "Tiago",       tagline: "Made for everyday adventures.",  powertrain: "ICE", price: 535000,  heroKey: "tiago-ice-01" },
-  { id: "tiago_ev",     label: "Tiago.ev",    tagline: "Affordable EV for everyone.",    powertrain: "EV",  price: 799000,  heroKey: "tiago-ev-01" },
-  { id: "tigor_ice",    label: "Tigor",       tagline: "Sedans reimagined.",             powertrain: "ICE", price: 554000,  heroKey: "tigor-ice-01" },
-  { id: "tigor_ev",     label: "Tigor.ev",    tagline: "Electric sedan revolution.",     powertrain: "EV",  price: 1249000, heroKey: "tigor-ev-01" },
-  { id: "xpres",        label: "XPRES",       tagline: "Fleet EV for enterprise.",       powertrain: "ICE", price: 559000,  heroKey: "xpres-t-ev-01" },
+  { id: "sierra",       label: "Sierra",      tagline: "The legend returns.",            powertrain: "ICE", price: 1149000, heroKey: "sierra-new-web" },
+  { id: "harrier_ice",  label: "Harrier",     tagline: "We are Warriors, We are Harriers.", powertrain: "ICE", price: 1599000, heroKey: "1920x925-h-s" },
+  { id: "harrier_ev",   label: "Harrier.ev",  tagline: "Power. Reimagined.",             powertrain: "EV",  price: 2199000, heroKey: "harrier-ev-nav" },
+  { id: "safari",       label: "Safari",      tagline: "Reclaim your life.",             powertrain: "ICE", price: 1599000, heroKey: "safari-red-dark-navigation" },
+  { id: "nexon_ice",    label: "Nexon",       tagline: "It's #WayAhead.",                powertrain: "ICE", price: 800000,  heroKey: "navigation-2" },
+  { id: "nexon_ev",     label: "Nexon.ev",    tagline: "Drive Better Tomorrow.",         powertrain: "EV",  price: 1499000, heroKey: "oxide" },
+  { id: "punch_ice",    label: "Punch",       tagline: "The no-compromise SUV.",         powertrain: "ICE", price: 564000,  heroKey: "d-home-new-punch-banner-new" },
+  { id: "punch_ev",     label: "Punch.ev",    tagline: "Empowered Mobility.",            powertrain: "EV",  price: 999000,  heroKey: "punch-ev-fearlessyellow-new" },
+  { id: "curvv_ice",    label: "Curvv",       tagline: "Where SUV muscle meets coupé finesse.", powertrain: "ICE", price: 969000,  heroKey: "home-banner-without-price" },
+  { id: "curvv_ev",     label: "Curvv.ev",    tagline: "Drive the Curvv.",               powertrain: "EV",  price: 1699000, heroKey: "curvv-ev" },
+  { id: "altroz",       label: "Altroz",      tagline: "Feel Special.",                  powertrain: "ICE", price: 665000,  heroKey: "altroz-homepage-banner-desktop" },
+  { id: "tiago_ice",    label: "Tiago",       tagline: "It's Seriously fun.",            powertrain: "ICE", price: 535000,  heroKey: "mysticseadt" },
+  { id: "tiago_ev",     label: "Tiago.ev",    tagline: "It's Effortless.",               powertrain: "EV",  price: 799000,  heroKey: "tiago-ev-xz-tropical-mist" },
+  { id: "tigor_ice",    label: "Tigor",       tagline: "Sedan for the Stars.",           powertrain: "ICE", price: 600000,  heroKey: "navigation-4" },
+  { id: "tigor_ev",     label: "Tigor.ev",    tagline: "Drive Effortless.",              powertrain: "EV",  price: 1249000, heroKey: "tigor-ve-xz-magnetic-red" },
+  { id: "xpres",        label: "XPRES",       tagline: "Built for Fleet.",               powertrain: "ICE", price: 559000,  heroKey: "new-xpres-banner-desktop" },
 ];
 
 const FEATURED: ModelEntry[] = [
@@ -294,7 +300,7 @@ function ModelCard({ model, onClick }: { model: ModelEntry; onClick: () => void 
     >
       <div className="relative h-36 bg-surface-container">
         <Image
-          src={scene7Url(model.heroKey, "$T1x1-S$")}
+          src={scene7Url(model.heroKey, "$HC-264-129-D$")}
           alt={model.label}
           fill
           unoptimized
