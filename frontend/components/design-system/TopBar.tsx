@@ -148,6 +148,7 @@ export default function TopBar({
   adminNav = false,
   adminActiveLink = "dashboard",
 }: TopBarProps) {
+  const [wordmarkFailed, setWordmarkFailed] = useState(false);
   return (
     <header
       className={cn(
@@ -161,22 +162,31 @@ export default function TopBar({
     >
       <div className="h-full max-w-screen-2xl mx-auto px-unit-lg flex items-center justify-between gap-unit-md">
 
-        {/* Left: Wordmark with yellow underline */}
-        <Link href="/explore" aria-label="Tata Motors home" className="flex-shrink-0 flex flex-col items-start">
-          <Image
-            src={WORDMARK_SRC}
-            alt="Tata Motors"
-            width={50}
-            height={33}
-            unoptimized
-            priority
-            className="object-contain"
-            style={{ filter: "invert(1) brightness(2)" }}
-          />
-          {/* 2px tertiary (yellow) underline spanning full wordmark width */}
+        {/* Left: Wordmark with yellow underline. Falls back to a text wordmark
+            if the Scene7 image fails to load (the CDN occasionally blocks
+            cross-origin browsers even when the URL is HTTP 200 from curl). */}
+        <Link href="/explore" aria-label="Tata Motors home" className="flex-shrink-0 flex flex-col items-start" data-testid="topbar-wordmark">
+          {!wordmarkFailed ? (
+            <Image
+              src={WORDMARK_SRC}
+              alt="Tata Motors"
+              width={70}
+              height={20}
+              unoptimized
+              priority
+              className="object-contain"
+              style={{ filter: "invert(1) brightness(2)" }}
+              onError={() => setWordmarkFailed(true)}
+            />
+          ) : (
+            <span className="font-display font-extrabold text-headline-sm text-on-surface tracking-tight">
+              TATA MOTORS
+            </span>
+          )}
+          {/* 2px tertiary (yellow) underline */}
           <span
             className="block w-full"
-            style={{ height: "2px", backgroundColor: "#F0B100", marginTop: "1px" }}
+            style={{ height: "2px", backgroundColor: "#F0B100", marginTop: "2px", minWidth: "70px" }}
             aria-hidden="true"
           />
         </Link>

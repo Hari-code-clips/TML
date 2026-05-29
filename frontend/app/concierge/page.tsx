@@ -8,15 +8,28 @@
 
 import { useState, useRef, useEffect } from "react";
 import Image from "next/image";
+import { useSearchParams } from "next/navigation";
 import TopBar from "@/components/design-system/TopBar";
 import ConciergeDrawer from "@/components/concierge/ConciergeDrawer";
 import BottomUtilityBar from "@/components/design-system/BottomUtilityBar";
 import { useConversationStore } from "@/lib/store";
 import { cn } from "@/lib/cn";
+import { scene7Url } from "@/lib/scene7";
 
-// Scene7 Curvv EV hero
-const MODEL_IMAGE =
-  "https://s7ap1.scene7.com/is/image/tatamotors/curvv-ev-01?$T1x1-L$&fmt=webp";
+/**
+ * Verified Scene7 hero keys from data/catalog_scraped.json — these all
+ * return HTTP 200. The page accepts ?model=<id> to swap the hero.
+ */
+const MODEL_HERO_KEYS: Record<string, { key: string; displayName: string; tagline: string }> = {
+  curvv_ev:   { key: "curvv-ev",        displayName: "Tata Curvv EV",   tagline: "Drive the Curvv" },
+  nexon_ev:   { key: "oxide",           displayName: "Tata Nexon.ev",   tagline: "Drive Better Tomorrow" },
+  harrier_ev: { key: "harrier-ev-nav",  displayName: "Tata Harrier.ev", tagline: "Power. Reimagined." },
+  punch_ev:   { key: "punch-ev-fearlessyellow-new", displayName: "Tata Punch.ev",   tagline: "Empowered Mobility" },
+  curvv_ice:  { key: "navigation-5",    displayName: "Tata Curvv",      tagline: "Where SUV muscle meets coupé finesse" },
+  nexon_ice:  { key: "navigation-2",    displayName: "Tata Nexon",      tagline: "It's #WayAhead" },
+  harrier_ice:{ key: "1920x925-h-s",    displayName: "Tata Harrier",    tagline: "We are Warriors, We are Harriers" },
+  safari:     { key: "safari-red-dark-navigation", displayName: "Tata Safari", tagline: "Reclaim Your Life" },
+};
 
 const COLOR_PALETTE = [
   { key: "cyan",  hex: "#67E8F9", label: "Cosmic Cyan" },
@@ -41,15 +54,24 @@ const DEFAULT_CHIPS = [
 export default function ConciergePage() {
   const [activeColor, setActiveColor] = useState("cyan");
   const [activeVariant, setActiveVariant] = useState("creative-45");
+  const [imageFailed, setImageFailed] = useState(false);
   const drawerApiRef = useRef<{ open: () => void; triggerVoice: () => void } | null>(null);
 
   const { setSuggestedNextActions, suggestedNextActions } = useConversationStore();
+  const searchParams = useSearchParams();
+  const modelId = searchParams.get("model") ?? "curvv_ev";
+  const heroModel = MODEL_HERO_KEYS[modelId] ?? MODEL_HERO_KEYS.curvv_ev;
+  const heroImage = scene7Url(heroModel.key, "$BA-1920-925-D$");
 
-  // Seed chips for this surface if none from backend
+  // Seed chips + force-open the drawer (defensive against hydration races)
   useEffect(() => {
     if (suggestedNextActions.length === 0) {
       setSuggestedNextActions(DEFAULT_CHIPS);
     }
+    // Defensive: ensure the drawer is open on this surface even if the
+    // initial defaultOpen prop was lost during hydration.
+    const t = setTimeout(() => drawerApiRef.current?.open(), 50);
+    return () => clearTimeout(t);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const currentColor = COLOR_PALETTE.find((c) => c.key === activeColor);
@@ -68,14 +90,39 @@ export default function ConciergePage() {
             style={{ minHeight: "420px", background: "linear-gradient(135deg, #0E1419 0%, #151D22 100%)" }}
             aria-label="360 degree vehicle view"
           >
-            <Image
-              src={MODEL_IMAGE}
-              alt="Tata Curvv EV"
-              fill
-              unoptimized
-              priority
-              className="object-contain object-center"
-            />
+            {!imageFailed ? (
+              <Image
+                src={heroImage}
+                alt={heroModel.displayName}
+                fill
+                unoptimized
+                priority
+                className="object-contain object-center"
+                onError={() => setImageFailed(true)}
+              />
+            ) : (
+              <div className="absolute inset-0 flex items-center justify-center">
+                <div className="text-center">
+                  <p className="font-display font-extrabold text-display-lg text-on-surface">
+                    {heroModel.displayName}
+                  </p>
+                  <p className="font-body text-body-lg text-on-surface-variant mt-unit-sm">
+                    {heroModel.tagline}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Title overlay — always visible */}
+            <div className="absolute top-unit-lg left-unit-lg right-unit-lg pointer-events-none">
+              <p className="font-display font-extrabold text-headline-lg text-on-surface drop-shadow-lg">
+                {heroModel.displayName}
+              </p>
+              <p className="font-mono text-label-mono text-primary uppercase tracking-widest mt-1">
+                {heroModel.tagline}
+              </p>
+            </div>
+
             {/* 360 VIEW badge */}
             <div className="absolute bottom-unit-md left-1/2 -translate-x-1/2 flex items-center gap-unit-sm bg-surface-container/90 border border-outline-variant rounded-full px-unit-md py-unit-sm backdrop-blur-sm">
               <button aria-label="Rotate left" className="text-on-surface-variant hover:text-primary transition-colors">
